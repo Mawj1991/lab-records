@@ -10,28 +10,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
   background:#eef1f6;color:#1f2430;font-size:14px;-webkit-font-smoothing:antialiased}
 .app{display:grid;grid-template-columns:320px minmax(0,1fr);height:100vh}
 
-/* ===== 登录界面 ===== */
-.login-wrap{position:fixed;inset:0;background:#eef1f6;display:flex;align-items:center;justify-content:center;z-index:2000;padding:20px}
-.login-card{background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(20,30,60,.12);padding:26px 28px;width:100%;max-width:380px}
-.login-card h1{margin:0 0 4px;font-size:20px;letter-spacing:2px;text-align:center}
-.login-card .sub{font-size:12.5px;color:#8b93a7;text-align:center;margin-bottom:20px}
-.login-tabs{display:flex;gap:6px;margin-bottom:14px;background:#f4f6fa;padding:4px;border-radius:8px}
-.login-tabs button{flex:1;padding:7px 6px;border:none;border-radius:6px;background:transparent;font-size:13px;
-  cursor:pointer;color:#7a8298;font-weight:500;font-family:inherit;transition:.12s}
-.login-tabs button.active{background:#fff;color:#2563eb;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.login-field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
-.login-field>span{font-size:12px;color:#7a8298;font-weight:500}
-.login-field input{padding:9px 11px;border:1px solid #dfe3ea;border-radius:8px;font-size:13.5px;
-  font-family:inherit;background:#fafbfc;outline:none;color:#1f2430;line-height:1.2}
-.login-field input:focus{border-color:#2563eb;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
-.login-btn{width:100%;padding:10px;border:none;border-radius:8px;background:#2563eb;color:#fff;
-  font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:4px;transition:.12s}
-.login-btn:hover{background:#1d4ed8}
-.login-btn:disabled{opacity:.5;cursor:not-allowed}
-.login-err{color:#dc2626;font-size:12.5px;text-align:center;margin-top:10px;min-height:16px}
-.login-hint{color:#8b93a7;font-size:11.5px;text-align:center;margin-top:14px;line-height:1.6}
-
-/* ===== 侧栏 ===== */
+/* ===== 侧边栏（桌面端固定，手机端抽屉） ===== */
 .sidebar{background:#fff;border-right:1px solid #e3e6ec;display:flex;flex-direction:column;min-height:0}
 .sb-head{padding:9px;border-bottom:1px solid #eef0f4;display:flex;flex-direction:column;gap:6px}
 .brand{font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -44,11 +23,11 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
 .user-line .role-tag.admin{background:#fef3c7;color:#b45309}
 .user-line .logout{margin-left:auto;font-size:11.5px;color:#dc2626;cursor:pointer;padding:2px 6px;border-radius:4px}
 .user-line .logout:hover{background:#fef2f2}
-.inp{width:100%;padding:5px 8px;border:1px solid #dfe3ea;border-radius:7px;font-size:12.5px;
+.inp{width:100%;padding:7px 10px;border:1px solid #dfe3ea;border-radius:7px;font-size:13px;
   outline:none;background:#fafbfc;font-family:inherit;color:#1f2430;line-height:1.2}
 .inp:focus{border-color:#2563eb;background:#fff}
 .filter-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.filter-row .inp{font-size:12px;padding:4px 6px}
+.filter-row .inp{font-size:12px;padding:5px 6px}
 .record-list{flex:1;overflow-y:auto;padding:6px}
 .empty{color:#9aa2b4;text-align:center;padding:40px 10px;font-size:13px}
 .card{padding:7px 10px;border:1px solid #e6e9ef;border-radius:8px;margin-bottom:6px;cursor:pointer;
@@ -68,6 +47,13 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
 .sb-foot{padding:6px;border-top:1px solid #eef0f4;display:flex;gap:5px}
 .sb-foot .btn{flex:1;padding:5px 4px;font-size:12px}
 
+/* 侧边栏遮罩 */
+.sidebar-backdrop {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1999;
+  opacity: 0; transition: opacity 0.3s;
+}
+.sidebar-backdrop.open { display: block; opacity: 1; }
+
 /* ===== 主区 ===== */
 .main{min-width:0;overflow-y:auto;padding:12px 16px 70px}
 .toolbar{position:sticky;top:-12px;z-index:5;display:flex;gap:7px;align-items:center;flex-wrap:wrap;
@@ -85,6 +71,8 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
 .btn.danger{color:#dc2626;border-color:#f0c4c4}.btn.danger:hover{background:#fef2f2}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .btn.sm{padding:4px 8px;font-size:12px}
+
+.menu-btn { display: none !important; } /* 桌面端隐藏 */
 
 .sheet{background:#fff;border-radius:10px;padding:15px 17px 18px;max-width:1200px;margin:0 auto;
   box-shadow:0 1px 3px rgba(20,30,60,.07),0 10px 30px -14px rgba(20,30,60,.18)}
@@ -197,10 +185,31 @@ table.data-table td.col-customer{font-weight:600}
 .banner{position:fixed;top:0;left:0;right:0;background:#fef2f2;color:#991b1b;padding:8px 14px;
   font-size:12.5px;z-index:1101;border-bottom:1px solid #fecaca;text-align:center}
 .banner code{background:#fee2e2;padding:2px 6px;border-radius:4px;font-family:monospace}
+
 @media(max-width:860px){
   body{overflow:auto}
-  .app{grid-template-columns:1fr;height:auto}
-  .sidebar{max-height:42vh;border-right:none;border-bottom:1px solid #e3e6ec}
+  .app{grid-template-columns:1fr;height:auto; display: block;}
+  .menu-btn { display: inline-flex !important; }
+  
+  /* 手机端抽屉侧边栏 */
+  .sidebar{
+    position: fixed;
+    left: -100%;
+    top: 0;
+    bottom: 0;
+    width: 85vw;
+    max-width: 320px;
+    height: 100vh;
+    z-index: 2000;
+    transition: left 0.3s ease;
+    border-right: 1px solid #e3e6ec;
+    box-shadow: 4px 0 15px rgba(0,0,0,0.15);
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+  }
+  .sidebar.open{ left: 0; }
+
   .main{overflow:visible;padding:10px 10px 55px}
   .sheet{padding:12px 11px}
   .filter-row{grid-template-columns:1fr}
@@ -242,39 +251,42 @@ table.data-table td.col-customer{font-weight:600}
 </head>
 <body>
 
+<!-- 抽屉遮罩 -->
+<div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
 <!-- ==================== 登录界面 ==================== -->
-<div class="login-wrap" id="loginWrap" style="display:none">
-  <div class="login-card">
-    <h1>实 验 记 录</h1>
-    <div class="sub">手机号登录</div>
+<div class="login-wrap" id="loginWrap" style="display:none; position:fixed; inset:0; background:#eef1f6; z-index:2000; align-items:center; justify-content:center; padding:20px;">
+  <div class="login-card" style="background:#fff; border-radius:12px; box-shadow:0 10px 40px rgba(20,30,60,.12); padding:26px 28px; width:100%; max-width:380px;">
+    <h1 style="margin:0 0 4px; font-size:20px; letter-spacing:2px; text-align:center">实 验 记 录</h1>
+    <div class="sub" style="font-size:12.5px; color:#8b93a7; text-align:center; margin-bottom:20px">手机号登录</div>
 
-    <div class="login-tabs">
-      <button class="active" data-tab="login" type="button">登录</button>
-      <button data-tab="register" type="button">注册</button>
-    </div>
-
-    <div class="login-field">
-      <span>手机号</span>
-      <input id="loginPhone" placeholder="11 位手机号" maxlength="11" inputmode="numeric">
-    </div>
-    <div class="login-field" id="loginNameField" style="display:none">
-      <span>姓名</span>
-      <input id="loginName" placeholder="例：张三">
-    </div>
-    <div class="login-field">
-      <span>密码</span>
-      <input id="loginPassword" type="password" placeholder="至少 6 位">
+    <div class="login-tabs" style="display:flex; gap:6px; margin-bottom:14px; background:#f4f6fa; padding:4px; border-radius:8px">
+      <button class="active" data-tab="login" type="button" style="flex:1; padding:7px 6px; border:none; border-radius:6px; background:#fff; color:#2563eb; box-shadow:0 1px 3px rgba(0,0,0,.08); font-size:13px; cursor:pointer;">登录</button>
+      <button data-tab="register" type="button" style="flex:1; padding:7px 6px; border:none; border-radius:6px; background:transparent; color:#7a8298; font-size:13px; cursor:pointer;">注册</button>
     </div>
 
-    <button class="login-btn" id="btnLoginSubmit" type="button">登 录</button>
-    <div class="login-err" id="loginErr"></div>
-    <div class="login-hint">忘记密码请联系主管在后台重置</div>
+    <div class="login-field" style="display:flex; flex-direction:column; gap:4px; margin-bottom:10px">
+      <span style="font-size:12px; color:#7a8298; font-weight:500">手机号</span>
+      <input id="loginPhone" placeholder="11 位手机号" maxlength="11" inputmode="numeric" style="padding:9px 11px; border:1px solid #dfe3ea; border-radius:8px; font-size:13.5px; outline:none; background:#fafbfc;">
+    </div>
+    <div class="login-field" id="loginNameField" style="display:none; flex-direction:column; gap:4px; margin-bottom:10px">
+      <span style="font-size:12px; color:#7a8298; font-weight:500">姓名</span>
+      <input id="loginName" placeholder="例：张三" style="padding:9px 11px; border:1px solid #dfe3ea; border-radius:8px; font-size:13.5px; outline:none; background:#fafbfc;">
+    </div>
+    <div class="login-field" style="display:flex; flex-direction:column; gap:4px; margin-bottom:10px">
+      <span style="font-size:12px; color:#7a8298; font-weight:500">密码</span>
+      <input id="loginPassword" type="password" placeholder="至少 6 位" style="padding:9px 11px; border:1px solid #dfe3ea; border-radius:8px; font-size:13.5px; outline:none; background:#fafbfc;">
+    </div>
+
+    <button class="login-btn" id="btnLoginSubmit" type="button" style="width:100%; padding:10px; border:none; border-radius:8px; background:#2563eb; color:#fff; font-size:14px; font-weight:600; cursor:pointer; margin-top:4px;">登 录</button>
+    <div class="login-err" id="loginErr" style="color:#dc2626; font-size:12.5px; text-align:center; margin-top:10px; min-height:16px;"></div>
+    <div class="login-hint" style="color:#8b93a7; font-size:11.5px; text-align:center; margin-top:14px;">忘记密码请联系主管在后台重置</div>
   </div>
 </div>
 
 <!-- ==================== 主界面 ==================== -->
 <div class="app" id="appWrap" style="display:none">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="sb-head">
       <div class="brand"><span id="netDot" class="dot"></span>实验记录台账<span id="netTxt" class="net">连接中…</span></div>
       <div class="user-line">
@@ -297,12 +309,13 @@ table.data-table td.col-customer{font-weight:600}
     <div id="recordList" class="record-list"></div>
     <div class="sb-foot">
       <button class="btn" id="btnReload">刷新</button>
-      <button class="btn" id="btnExportCsv">导出CSV</button>
+      <button class="btn" id="btnExportCsv" style="display:none">按条件导出</button>
     </div>
   </aside>
 
   <main class="main">
     <div class="toolbar no-print">
+      <button class="btn primary menu-btn" id="btnMobileMenu">📂 记录列表</button>
       <button class="btn primary" id="btnNew">＋ 新建记录</button>
       <button class="btn" id="btnSave">保存 (Ctrl+S)</button>
       <button class="btn" id="btnUndo" disabled title="撤销（Ctrl+Z）">↶ 撤销</button>
@@ -323,14 +336,14 @@ table.data-table td.col-customer{font-weight:600}
             <label>日期 <input type="date" id="date"></label>
             <label>最后更新 <input id="updatedAt" readonly></label>
             <label class="shared-toggle" id="sharedToggleWrap" style="display:none">
-              <input type="checkbox" id="isSharedToggle"> 共享
+              <input type="checkbox" id="isSharedToggle"> 共享给实验员
             </label>
           </div>
         </div>
 
         <div class="form-row-inline">
           <label class="fld-inline"><span>客户：</span><input id="customer" placeholder=""></label>
-          <label class="fld-inline"><span>编号：</span><input id="customNo" placeholder=""></label>
+          <label class="fld-inline"><span>编号：</span><input id="customNo" placeholder="" readonly style="background:#f0f2f5;color:#555"></label>
           <label class="fld-inline"><span>项目：</span><input id="project" placeholder=""></label>
           <label class="fld-inline"><span>业务员：</span><input id="salesperson" placeholder=""></label>
           <label class="fld-inline"><span>实验员：</span><input id="experimenter" placeholder=""></label>
@@ -338,7 +351,7 @@ table.data-table td.col-customer{font-weight:600}
 
         <div class="form-row-purpose">
           <span>试验目的：</span>
-          <input id="purpose" placeholder="验证PP水附着力 / 改善流平性">
+          <input id="purpose" placeholder="">
         </div>
 
         <div class="section">
@@ -440,14 +453,14 @@ if (isConfigured && window.supabase) {
 let records   = [];
 let current   = null;
 let dirty     = false;
-let currentUser = null;   // auth user
-let currentProfile = null; // { id, phone, name, role }
+let currentUser = null;   
+let currentProfile = null; 
 let isAdmin = false;
 let realtimeCh = null;
 let lightboxImages = [], lightboxIdx = 0;
 let uploading = false;
-let urlCache = {};        // path -> { url, expires }
-let loginMode = 'login';  // 'login' | 'register'
+let urlCache = {};        
+let loginMode = 'login';  
 
 const HISTORY_LIMIT = 5;
 const undoStack = [];
@@ -475,6 +488,39 @@ function markDirty(){ dirty = true; $('#statusMsg').textContent = current && cur
   ? '● 有未保存的修改' : '● 新记录（未保存）'; }
 function operatorName(){ return (currentProfile && currentProfile.name) || (currentUser && currentUser.email) || '未知'; }
 
+/* ============================================================
+   ② 编号自动生成逻辑
+   ============================================================ */
+function generateNo(dateStr) {
+  const prefix = (dateStr || todayStr()).replace(/-/g, ''); // '20261202'
+  let maxSuffix = 0;
+  records.forEach(r => {
+    const no = (r.data && r.data.customNo) || '';
+    if (no.startsWith(prefix)) {
+      const suffix = parseInt(no.slice(8), 10);
+      if (!isNaN(suffix) && suffix > maxSuffix) maxSuffix = suffix;
+    }
+  });
+  return prefix + String(maxSuffix + 1).padStart(2, '0');
+}
+
+/* ============================================================
+   ③ 手机端抽屉侧边栏控制
+   ============================================================ */
+function openSidebar(){
+  $('#sidebar').classList.add('open');
+  $('#sidebarBackdrop').classList.add('open');
+}
+function closeSidebar(){
+  $('#sidebar').classList.remove('open');
+  $('#sidebarBackdrop').classList.remove('open');
+}
+$('#btnMobileMenu').addEventListener('click', openSidebar);
+$('#sidebarBackdrop').addEventListener('click', closeSidebar);
+
+/* ============================================================
+   ④ 登录 / 注册
+   ============================================================ */
 function emptyRecord(){
   return {
     id: null, status: 'draft', is_shared: true,
@@ -487,9 +533,6 @@ function emptyRecord(){
   };
 }
 
-/* ============================================================
-   ② 登录 / 注册
-   ============================================================ */
 function showLogin(){ $('#loginWrap').style.display = 'flex'; $('#appWrap').style.display = 'none'; }
 function showApp(){ $('#loginWrap').style.display = 'none'; $('#appWrap').style.display = 'grid'; }
 
@@ -498,7 +541,7 @@ $$('.login-tabs button').forEach(btn=>{
     $$('.login-tabs button').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
     loginMode = btn.dataset.tab;
-    $('#loginNameField').style.display = loginMode==='register' ? '' : 'none';
+    $('#loginNameField').style.display = loginMode==='register' ? 'flex' : 'none';
     $('#btnLoginSubmit').textContent = loginMode==='register' ? '注 册' : '登 录';
     $('#loginErr').textContent = '';
   });
@@ -552,7 +595,6 @@ async function handleSession(session){
     return;
   }
   currentUser = session.user;
-  // 拉 profile（最多重试 3 次，等待触发器写入）
   let profile = null;
   for (let i=0;i<3;i++){
     const { data } = await sb.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
@@ -565,6 +607,13 @@ async function handleSession(session){
   $('#userName').textContent = currentProfile.name || '未命名';
   $('#userRole').textContent = isAdmin ? '主管' : '实验员';
   $('#userRole').className = 'role-tag' + (isAdmin ? ' admin' : '');
+
+  // 权限控制：主管才显示导出按钮
+  if (isAdmin) {
+    $('#btnExportCsv').style.display = '';
+  } else {
+    $('#btnExportCsv').style.display = 'none';
+  }
 
   showApp();
   await loadRecords();
@@ -581,7 +630,7 @@ async function handleSession(session){
 }
 
 /* ============================================================
-   ③ 图片压缩（0.5MB 上限）
+   ⑤ 文件与图片处理
    ============================================================ */
 function renameExt(name, outputType){
   const base = String(name || 'image').replace(/\.[^.]+$/, '') || 'image';
@@ -641,14 +690,10 @@ async function compressImage(file, maxSizeBytes){
   });
 }
 
-/* ============================================================
-   ④ 签名 URL（私有桶）
-   ============================================================ */
 async function primeSigned(paths){
   if (!sb || !paths || !paths.length) return;
   const need = paths.filter(p => p && (!urlCache[p] || urlCache[p].expires < Date.now()));
   if (!need.length) return;
-  // 单次最多 100 个
   for (let i=0; i<need.length; i+=100){
     const chunk = need.slice(i, i+100);
     try {
@@ -661,16 +706,9 @@ async function primeSigned(paths){
     } catch(e) { console.warn('签名失败', e); }
   }
 }
-function urlOf(path){
-  if (!path) return '';
-  return (urlCache[path] && urlCache[path].url) || '';
-}
-async function getSignedUrl(path){
-  await primeSigned([path]);
-  return urlOf(path);
-}
+function urlOf(path){ return (urlCache[path] && urlCache[path].url) || ''; }
+async function getSignedUrl(path){ await primeSigned([path]); return urlOf(path); }
 
-/* 从 plan_html 里提取所有 data-path，批量签名，替换 img.src */
 async function hydratePlanImages(html){
   if (!html) return html;
   const tmp = document.createElement('div');
@@ -682,7 +720,6 @@ async function hydratePlanImages(html){
   imgs.forEach(img=>{
     let p = img.getAttribute('data-path');
     if (!p) {
-      // 兼容历史：src 里有 /lab-attachments/xxx
       const src = img.getAttribute('src') || '';
       const m = src.match(/\/lab-attachments\/(.+?)(\?|$)/);
       if (m && m[1]) { p = decodeURIComponent(m[1]); img.setAttribute('data-path', p); }
@@ -692,27 +729,17 @@ async function hydratePlanImages(html){
   if (paths.length) await primeSigned(paths);
   imgs.forEach(img=>{
     const p = img.getAttribute('data-path');
-    if (p) {
-      const u = urlOf(p);
-      if (u) img.setAttribute('src', u);
-    }
+    if (p) { const u = urlOf(p); if (u) img.setAttribute('src', u); }
   });
   return tmp.innerHTML;
 }
 
-/* ============================================================
-   ⑤ 文件上传
-   ============================================================ */
 async function uploadFile(file, folder){
   if (!sb) { toast('Supabase 未配置'); return null; }
   if (!currentUser) { toast('请先登录'); return null; }
 
   if (file && file.type && file.type.startsWith('image/')) {
-    try {
-      const before = file.size;
-      file = await compressImage(file, 500*1024);
-      if (file.size < before) console.log(`压缩：${(before/1024).toFixed(0)}KB → ${(file.size/1024).toFixed(0)}KB`);
-    } catch(e) { console.warn('压缩失败，使用原图', e); }
+    try { file = await compressImage(file, 500*1024); } catch(e) {}
   }
 
   const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2,8)}_${safeName(file.name)}`;
@@ -720,7 +747,6 @@ async function uploadFile(file, folder){
     cacheControl: '31536000', upsert: false, contentType: file.type || undefined
   });
   if (error) { console.error(error); toast('上传失败：' + error.message); return null; }
-  // 立即预热签名 URL，避免渲染时闪烁
   await primeSigned([path]);
   return path;
 }
@@ -774,8 +800,7 @@ async function insertImageFile(file){
   if (!path) return;
   const u = urlOf(path) || '';
   planEditor.focus();
-  document.execCommand('insertHTML', false,
-    `<img data-path="${esc(path)}" src="${esc(u)}" alt="">`);
+  document.execCommand('insertHTML', false, `<img data-path="${esc(path)}" src="${esc(u)}" alt="">`);
 }
 
 planEditor.addEventListener('paste', async (e)=>{
@@ -795,7 +820,6 @@ planEditor.addEventListener('paste', async (e)=>{
     e.preventDefault();
     const clean = sanitizeHtml(html);
     document.execCommand('insertHTML', false, clean);
-    // 处理粘贴进来的内嵌 base64 图片
     await uploadInlineImages();
     markDirty(); return;
   }
@@ -848,12 +872,11 @@ $('#btnClearPlan').addEventListener('click', ()=>{
 });
 
 /* ============================================================
-   ⑦ 字段关键词提取
+   ⑦ 字段提取相关（已去掉编号识别）
    ============================================================ */
 const FIELD_KEYWORDS = {
   customer:     ['客户名称','客户名','客户'],
   project:      ['项目编号','项目名称','项目号','项目'],
-  customNo:     ['记录编号','试验编号','方案编号','文档编号','试验单号','编号'],
   salesperson:  ['业务员','销售人员','销售员','跟单员','业务'],
   experimenter: ['实验员','试验员','测试员','检测员','实验人员'],
   purpose:      ['试验目的','实验目的','试验目标','实验目标','目的']
@@ -867,7 +890,6 @@ const ALL_KW_ITEMS = (()=>{
 const KW_ESCAPED = ALL_KW_ITEMS.map(x=>x.kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
 const INLINE_BRACKET_RE = new RegExp('(' + KW_ESCAPED + ')\\s*[:：]?\\s*《([^》]+)》','g');
 const INLINE_COLON_RE = new RegExp('(' + KW_ESCAPED + ')\\s*[:：]\\s*','g');
-
 function kwToField(kw){ for (const x of ALL_KW_ITEMS) if (x.kw===kw) return x.field; return null; }
 function exactKeyword(text){
   const t = String(text||'').trim();
@@ -875,33 +897,23 @@ function exactKeyword(text){
   for (const x of ALL_KW_ITEMS) if (t===x.kw||t===x.kw+'：'||t===x.kw+':'||t===x.kw+' ') return x;
   return null;
 }
-function extractBracket(text){
-  const m = String(text||'').match(/《([^》]+)》/);
-  return m ? m[1].trim() : '';
-}
-function allFieldsFilled(r){ return !!(r.customer&&r.project&&r.customNo&&r.salesperson&&r.experimenter&&r.purpose); }
-
+function extractBracket(text){ const m = String(text||'').match(/《([^》]+)》/); return m ? m[1].trim() : ''; }
+function allFieldsFilled(r){ return !!(r.customer&&r.project&&r.salesperson&&r.experimenter&&r.purpose); }
 function parseTableStructure(table, result){
   const rows = Array.from(table.querySelectorAll('tr'));
   const grid = rows.map(tr=>Array.from(tr.querySelectorAll('td,th')).map(c=>({text:(c.textContent||'').replace(/\s+/g,' ').trim()})));
   for (let r=0;r<grid.length;r++){
-    const row = grid[r];
-    const kwCols = {};
-    for (let c=0;c<row.length;c++){
-      const it = exactKeyword(row[c].text);
-      if (it && !kwCols[it.field]) kwCols[it.field] = c;
-    }
+    const row = grid[r]; const kwCols = {};
+    for (let c=0;c<row.length;c++){ const it = exactKeyword(row[c].text); if (it && !kwCols[it.field]) kwCols[it.field] = c; }
     if (!Object.keys(kwCols).length) continue;
     for (const f in kwCols){
-      if (result[f]) continue;
-      const c = kwCols[f];
+      if (result[f]) continue; const c = kwCols[f];
       if (c+1<row.length){ const v = extractBracket(row[c+1].text); if (v) result[f]=v; }
     }
     if (r+1<grid.length){
       const dr = grid[r+1];
       for (const f in kwCols){
-        if (result[f]) continue;
-        const c = kwCols[f];
+        if (result[f]) continue; const c = kwCols[f];
         if (c<dr.length){ const v = extractBracket(dr[c].text); if (v) result[f]=v; }
       }
     }
@@ -916,16 +928,14 @@ function parseTableStructure(table, result){
   }
 }
 function extractFieldsFromTables(tables){
-  const result = { customer:'',project:'',customNo:'',salesperson:'',experimenter:'',purpose:'' };
+  const result = { customer:'',project:'',salesperson:'',experimenter:'',purpose:'' };
   if (!tables || !tables.length) return result;
-
   for (const table of tables){
     const cells = Array.from(table.querySelectorAll('td,th'));
     for (const cell of cells){
       const text = (cell.textContent||'').replace(/\s+/g,' ').trim();
       if (!text) continue;
-      INLINE_BRACKET_RE.lastIndex = 0;
-      let m;
+      INLINE_BRACKET_RE.lastIndex = 0; let m;
       while ((m = INLINE_BRACKET_RE.exec(text)) !== null){
         const f = kwToField(m[1]);
         if (f && m[2].trim() && !result[f]) result[f] = m[2].trim();
@@ -943,9 +953,7 @@ function extractFieldsFromTables(tables){
       for (const cell of cells){
         const text = (cell.textContent||'').replace(/\s+/g,' ').trim();
         if (!text) continue;
-        INLINE_COLON_RE.lastIndex = 0;
-        const matches = [];
-        let m;
+        INLINE_COLON_RE.lastIndex = 0; const matches = []; let m;
         while ((m = INLINE_COLON_RE.exec(text)) !== null) matches.push({kw:m[1],start:m.index,valueStart:m.index+m[0].length});
         for (let i=0;i<matches.length;i++){
           const cur = matches[i];
@@ -963,12 +971,11 @@ function extractFieldsFromTables(tables){
 }
 
 /* ============================================================
-   ⑧ 解析 docx（含嵌入 Excel，只保留表格）
+   ⑧ 解析文档
    ============================================================ */
 function sheetToCleanHtml(ws){
   let data;
-  try { data = XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:'', blankrows:false}); }
-  catch(e) { return ''; }
+  try { data = XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:'', blankrows:false}); } catch(e) { return ''; }
   if (!data || !data.length) return '';
   const rows = data.filter(r=>r && r.some(c=>String(c==null?'':c).trim()!==''));
   if (!rows.length) return '';
@@ -980,10 +987,7 @@ function sheetToCleanHtml(ws){
   let html = '<table>';
   rows.forEach(r=>{
     html += '<tr>';
-    for (let c=0;c<maxCol;c++){ if(!colHas[c]) continue;
-      const v = r[c]==null?'':String(r[c]);
-      html += `<td>${esc(v).replace(/\n/g,'<br>')}</td>`;
-    }
+    for (let c=0;c<maxCol;c++){ if(!colHas[c]) continue; const v = r[c]==null?'':String(r[c]); html += `<td>${esc(v).replace(/\n/g,'<br>')}</td>`; }
     html += '</tr>';
   });
   html += '</table>';
@@ -992,13 +996,7 @@ function sheetToCleanHtml(ws){
 
 async function parseDocxFull(arrayBuffer){
   let bodyHtml = '';
-  try {
-    if (window.mammoth){
-      const r = await mammoth.convertToHtml({ arrayBuffer });
-      bodyHtml = r.value || '';
-    }
-  } catch(e) { console.error(e); }
-
+  try { if (window.mammoth){ const r = await mammoth.convertToHtml({ arrayBuffer }); bodyHtml = r.value || ''; } } catch(e) {}
   const oleTables = [];
   try {
     if (window.JSZip && window.XLSX){
@@ -1008,17 +1006,11 @@ async function parseDocxFull(arrayBuffer){
         try {
           const bin = await zip.file(p).async('arraybuffer');
           const wb = XLSX.read(bin, {type:'arraybuffer'});
-          wb.SheetNames.forEach(sn=>{
-            const ws = wb.Sheets[sn];
-            if (!ws) return;
-            const html = sheetToCleanHtml(ws);
-            if (html) oleTables.push({sheetName:sn, html});
-          });
-        } catch(e) { console.error(e); }
+          wb.SheetNames.forEach(sn=>{ const ws = wb.Sheets[sn]; if (!ws) return; const html = sheetToCleanHtml(ws); if (html) oleTables.push({sheetName:sn, html}); });
+        } catch(e) {}
       }
     }
-  } catch(e) { console.error(e); }
-
+  } catch(e) {}
   let planHtml = '';
   if (oleTables.length) planHtml = oleTables.map(t=>sanitizeHtml(t.html)).join('');
   else {
@@ -1026,19 +1018,9 @@ async function parseDocxFull(arrayBuffer){
     const tables = Array.from(bodyDoc.querySelectorAll('table'));
     planHtml = tables.length ? tables.map(t=>sanitizeHtml(t.outerHTML)).join('') : sanitizeHtml(bodyHtml);
   }
-
-  // 字段识别：方案表 + Word 原生表都参与
   const allTables = [];
-  if (planHtml){
-    const pd = new DOMParser().parseFromString(planHtml,'text/html');
-    Array.from(pd.querySelectorAll('table')).forEach(t=>allTables.push(t));
-  }
-  if (bodyHtml){
-    const bd = new DOMParser().parseFromString(bodyHtml,'text/html');
-    Array.from(bd.querySelectorAll('table')).forEach(t=>{
-      if (!allTables.some(x=>x.outerHTML===t.outerHTML)) allTables.push(t);
-    });
-  }
+  if (planHtml){ const pd = new DOMParser().parseFromString(planHtml,'text/html'); Array.from(pd.querySelectorAll('table')).forEach(t=>allTables.push(t)); }
+  if (bodyHtml){ const bd = new DOMParser().parseFromString(bodyHtml,'text/html'); Array.from(bd.querySelectorAll('table')).forEach(t=>{ if (!allTables.some(x=>x.outerHTML===t.outerHTML)) allTables.push(t); }); }
   return { planHtml, fields: extractFieldsFromTables(allTables) };
 }
 
@@ -1047,35 +1029,29 @@ $('#docFileInput').addEventListener('change', async (e)=>{
   const f = e.target.files[0]; e.target.value = '';
   if (!f || !current) return;
   try {
-    let planHtml = '';
-    let fields = { customer:'',project:'',customNo:'',salesperson:'',experimenter:'',purpose:'' };
+    let planHtml = ''; let fields = { customer:'',project:'',salesperson:'',experimenter:'',purpose:'' };
     const lower = f.name.toLowerCase();
     if (lower.endsWith('.docx')){
-      toast('正在解析 Word 文档（含嵌入 Excel）…');
-      const ab = await f.arrayBuffer();
-      const r = await parseDocxFull(ab);
+      toast('正在解析 Word 文档…');
+      const ab = await f.arrayBuffer(); const r = await parseDocxFull(ab);
       planHtml = r.planHtml; fields = r.fields;
     } else if (lower.endsWith('.html')||lower.endsWith('.htm')){
-      const html = await f.text();
-      const doc = new DOMParser().parseFromString(html,'text/html');
+      const html = await f.text(); const doc = new DOMParser().parseFromString(html,'text/html');
       const tables = Array.from(doc.querySelectorAll('table'));
       planHtml = tables.length ? tables.map(t=>sanitizeHtml(t.outerHTML)).join('') : sanitizeHtml(doc.body.innerHTML);
       fields = extractFieldsFromTables(tables);
     } else {
-      const text = await f.text();
-      planHtml = text.split('\n').map(l=>l.trim()?`<p>${esc(l)}</p>`:'').join('');
+      const text = await f.text(); planHtml = text.split('\n').map(l=>l.trim()?`<p>${esc(l)}</p>`:'').join('');
     }
     if (!planHtml.trim()) { alert('文档中没有可识别的内容'); return; }
     if (planEditor.innerHTML.trim() && !confirm('当前方案已有内容，是否替换？')) return;
 
     pushUndo('上传方案文档');
-    // 上传后回填图片的 src（只处理 data-path，纯文档图片走 URL 化不太现实，这里保留原 src 若有）
     planEditor.innerHTML = planHtml;
 
     const fills = [];
     if (fields.customer)     { $('#customer').value = fields.customer; fills.push('客户'); }
     if (fields.project)      { $('#project').value = fields.project; fills.push('项目'); }
-    if (fields.customNo)     { $('#customNo').value = fields.customNo; fills.push('编号'); }
     if (fields.salesperson)  { $('#salesperson').value = fields.salesperson; fills.push('业务员'); }
     if (fields.experimenter) { $('#experimenter').value = fields.experimenter; fills.push('实验员'); }
     if (fields.purpose)      { $('#purpose').value = fields.purpose; fills.push('试验目的'); }
@@ -1083,10 +1059,7 @@ $('#docFileInput').addEventListener('change', async (e)=>{
     markDirty();
     if (current.id) await saveCurrent(true);
     toast(`✓ 已导入方案${fills.length?'，识别：'+fills.join('、'):''}`, 3200);
-  } catch(err) {
-    console.error(err);
-    alert('解析失败：' + err.message);
-  }
+  } catch(err) { console.error(err); alert('解析失败：' + err.message); }
 });
 
 /* ============================================================
@@ -1099,13 +1072,10 @@ async function renderTests(){
     wrap.innerHTML = '<div class="hint" style="padding:12px;text-align:center;background:#fafbfc;border-radius:8px;border:1px dashed #dfe3ea">还没有测试项，点击上方「＋ 添加测试项」开始记录。</div>';
     return;
   }
-  // 批量签名
   const allPaths = [];
   tests.forEach(t=>(t.photos||[]).forEach(p=>p.path&&allPaths.push(p.path)));
   if (allPaths.length) await primeSigned(allPaths);
-
-  const readonly = false; // 任何状态下都能编辑（只有删除按角色控制）
-  wrap.innerHTML = tests.map((t,i)=>testItemHtml(t,i,readonly)).join('');
+  wrap.innerHTML = tests.map((t,i)=>testItemHtml(t,i,false)).join('');
 }
 function testItemHtml(t, idx, readonly){
   const photos = t.photos || [];
@@ -1134,7 +1104,6 @@ function testItemHtml(t, idx, readonly){
     <textarea class="test-notes" data-field="notes" data-idx="${idx}" placeholder="文字说明（可选）">${esc(t.notes||'')}</textarea>
     <div class="test-meta">
       <span>创建：${esc(t.createdBy||'')} · ${esc(fmtTime(t.createdAt))}</span>
-      ${t.updatedAt && t.updatedAt!==t.createdAt?`<span>更新：${esc(fmtTime(t.updatedAt))}</span>`:''}
     </div>
   </div>`;
 }
@@ -1251,7 +1220,7 @@ $('#testsWrap').addEventListener('click', async e=>{
 });
 
 /* ============================================================
-   ⑩ Lightbox
+   ⑩ Lightbox & 详情渲染
    ============================================================ */
 async function openLightbox(images, idx){
   if (!images || !images[idx]) return;
@@ -1266,9 +1235,6 @@ async function openLightbox(images, idx){
 $('#lbClose').addEventListener('click', ()=>{ $('#lightbox').hidden = true; });
 $('#lightbox').addEventListener('click', e=>{ if (e.target.id==='lightbox') $('#lightbox').hidden = true; });
 
-/* ============================================================
-   ⑪ 渲染详情
-   ============================================================ */
 async function renderDetail(){
   const r = current || emptyRecord();
   const d = r.data || {};
@@ -1282,7 +1248,6 @@ async function renderDetail(){
   $('#conclusion').value = d.conclusion || '';
   $('#updatedAt').value = r.updated_at ? fmtTime(r.updated_at) : '';
 
-  // 方案图片需要签名化
   const html = d.plan_html || '';
   const hydrated = await hydratePlanImages(html);
   planEditor.innerHTML = hydrated;
@@ -1310,9 +1275,7 @@ function updateButtons(r){
   const st = r ? r.status : null;
   const hasId = !!(r && r.id);
   const canEdit = isAdmin || (r && r.created_by_uid === (currentUser && currentUser.id));
-  const canEditLock = canEdit; // 系统不锁定，只按身份控制
 
-  // 新建/保存：任何人都能保存（RLS 会拒绝越权）
   $('#btnSubmit').style.display = (hasId && st !== 'submitted' && st !== 'confirmed' && canEdit) ? '' : 'none';
   $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
   $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
@@ -1327,14 +1290,11 @@ $('#isSharedToggle').addEventListener('change', async e=>{
     current.is_shared = val;
     toast(val ? '✓ 已共享给实验员' : '✓ 已取消共享');
     await loadRecords();
-  } catch(err) {
-    e.target.checked = !val;
-    alert('切换失败：' + err.message);
-  }
+  } catch(err) { e.target.checked = !val; alert('切换失败：' + err.message); }
 });
 
 /* ============================================================
-   ⑫ 撤销 / 恢复
+   ⑪ 撤销/恢复/保存/选择
    ============================================================ */
 function takeSnapshot(){
   return JSON.parse(JSON.stringify({
@@ -1367,10 +1327,8 @@ function pushUndo(action){
 }
 function updateUndoRedoButtons(){
   const u = $('#btnUndo'), r = $('#btnRedo');
-  if (u){ u.disabled = !undoStack.length;
-    u.textContent = undoStack.length ? `↶ 撤销(${undoStack.length})` : '↶ 撤销'; }
-  if (r){ r.disabled = !redoStack.length;
-    r.textContent = redoStack.length ? `↷ 恢复(${redoStack.length})` : '↷ 恢复'; }
+  if (u){ u.disabled = !undoStack.length; u.textContent = undoStack.length ? `↶ 撤销(${undoStack.length})` : '↶ 撤销'; }
+  if (r){ r.disabled = !redoStack.length; r.textContent = redoStack.length ? `↷ 恢复(${redoStack.length})` : '↷ 恢复'; }
 }
 async function doUndo(){
   if (!undoStack.length) { toast('没有可撤销的操作'); return; }
@@ -1378,8 +1336,7 @@ async function doUndo(){
   redoStack.push({ action: last.action, snap: takeSnapshot() });
   while (redoStack.length > HISTORY_LIMIT) redoStack.shift();
   await applySnapshot(last.snap);
-  markDirty(); updateUndoRedoButtons();
-  toast(`↶ 已撤销：${last.action}`);
+  markDirty(); updateUndoRedoButtons(); toast(`↶ 已撤销：${last.action}`);
   if (current && current.id) await saveCurrent(true);
 }
 async function doRedo(){
@@ -1388,16 +1345,12 @@ async function doRedo(){
   undoStack.push({ action: next.action, snap: takeSnapshot() });
   while (undoStack.length > HISTORY_LIMIT) undoStack.shift();
   await applySnapshot(next.snap);
-  markDirty(); updateUndoRedoButtons();
-  toast(`↷ 已恢复：${next.action}`);
+  markDirty(); updateUndoRedoButtons(); toast(`↷ 已恢复：${next.action}`);
   if (current && current.id) await saveCurrent(true);
 }
 $('#btnUndo').addEventListener('click', doUndo);
 $('#btnRedo').addEventListener('click', doRedo);
 
-/* ============================================================
-   ⑬ 收集 + 保存
-   ============================================================ */
 function collectData(){
   return {
     customer: $('#customer').value.trim(),
@@ -1428,10 +1381,7 @@ async function saveCurrent(silent){
         data, updated_by: operatorName(), updated_at: new Date().toISOString()
       }).eq('id', current.id).select();
       if (error) throw error;
-      if (rows && rows[0]) {
-        current.updated_at = rows[0].updated_at;
-        current.updated_by = rows[0].updated_by;
-      }
+      if (rows && rows[0]) { current.updated_at = rows[0].updated_at; current.updated_by = rows[0].updated_by; }
     } else {
       const { data: ins, error } = await sb.from('records').insert({
         status: 'draft', data, is_shared: true,
@@ -1441,11 +1391,9 @@ async function saveCurrent(silent){
       if (error) throw error;
       current = ins;
     }
-    dirty = false;
-    $('#statusMsg').textContent = '';
+    dirty = false; $('#statusMsg').textContent = '';
     $('#updatedAt').value = current.updated_at ? fmtTime(current.updated_at) : '';
-    updateStatusBadge(current.status);
-    updateButtons(current);
+    updateStatusBadge(current.status); updateButtons(current);
     await loadRecords();
     if (!silent) toast('✓ 已保存');
   } catch(err) {
@@ -1456,9 +1404,6 @@ async function saveCurrent(silent){
   }
 }
 
-/* ============================================================
-   ⑭ 状态流转
-   ============================================================ */
 async function setStatus(newStatus){
   if (!current || !current.id) { toast('请先保存记录'); return; }
   try {
@@ -1466,22 +1411,21 @@ async function setStatus(newStatus){
     const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select();
     if (error) throw error;
     if (rows && rows[0]) { current.status = rows[0].status; current.updated_at = rows[0].updated_at; }
-    updateStatusBadge(newStatus);
-    updateButtons(current);
+    updateStatusBadge(newStatus); updateButtons(current);
     await loadRecords();
     toast(newStatus==='submitted'?'✓ 已提交':'✓ 已确认');
   } catch(err) { alert('操作失败：' + err.message); }
 }
 
-/* ============================================================
-   ⑮ 新建 / 选择 / 删除
-   ============================================================ */
 async function newRecord(){
   if (dirty && !confirm('当前有未保存的修改，确定新建？')) return;
   current = emptyRecord();
   await renderDetail();
+  // 新建时自动生成编号
+  $('#customNo').value = generateNo($('#date').value);
   $('#customer').focus();
   renderList();
+  closeSidebar();
 }
 async function selectRecord(id){
   if (dirty && !confirm('当前有未保存的修改，确定切换？')) return;
@@ -1494,6 +1438,7 @@ async function selectRecord(id){
   };
   await renderDetail();
   renderList();
+  closeSidebar();
 }
 async function deleteRecord(){
   if (!current || !current.id) return;
@@ -1521,8 +1466,15 @@ async function deleteRecord(){
   } catch(err) { alert('删除失败：' + err.message); }
 }
 
+/* 监听日期变化，如果是新记录，则重新生成编号 */
+$('#date').addEventListener('change', (e) => {
+  if (current && !current.id) {
+    $('#customNo').value = generateNo(e.target.value);
+  }
+});
+
 /* ============================================================
-   ⑯ 加载列表
+   ⑫ 加载列表与导出
    ============================================================ */
 async function loadRecords(){
   if (!sb) { setNet(false, '未配置'); return; }
@@ -1535,17 +1487,10 @@ async function loadRecords(){
     renderList();
     renderTableBody();
   } catch(err) {
-    setNet(false, '连接失败');
-    console.error(err);
+    setNet(false, '连接失败'); console.error(err);
   }
 }
 function refreshFilterOptions(){
-  const update = (sel, field) => {
-    const el = $(sel); const prev = el.value;
-    const vals = Array.from(new Set(records.map(r=>r.data&&r.data[field]).filter(Boolean))).sort();
-    el.innerHTML = '<option value="">全部' + el.options[0].text.replace(/全部/g,'') + '</option>' +
-      vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join('');
-  };
   {
     const el = $('#filterCustomer'); const prev = el.value;
     const vals = Array.from(new Set(records.map(r=>r.data&&r.data.customer).filter(Boolean))).sort();
@@ -1614,10 +1559,7 @@ function renderList(){
 function renderTableBody(){
   const arr = applyFilters().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
   const tb = $('#tableBody');
-  if (!arr.length) {
-    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#9aa2b4;padding:30px">没有匹配的记录</td></tr>';
-    return;
-  }
+  if (!arr.length) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#9aa2b4;padding:30px">没有匹配的记录</td></tr>'; return; }
   tb.innerHTML = arr.map(r=>{
     const d = r.data || {};
     return `<tr data-id="${esc(r.id)}">
@@ -1642,8 +1584,31 @@ $('#btnTableView').addEventListener('click', ()=>{ renderTableBody(); $('#tableV
 $('#btnCloseTable').addEventListener('click', ()=>{ $('#tableView').hidden = true; });
 $('#tableView').addEventListener('click', e=>{ if (e.target.id==='tableView') $('#tableView').hidden = true; });
 
+/* 导出按条件筛选的记录 */
+$('#btnExportCsv').addEventListener('click', ()=>{
+  const filtered = applyFilters().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
+  if (!filtered.length) { alert('当前筛选条件下暂无记录，无法导出'); return; }
+  const head = ['客户','编号','项目','业务员','实验员','日期','试验目的','状态','共享','试验项数','照片数','结论','最后更新','最后修改人'];
+  const lines = [head];
+  filtered.forEach(r=>{
+    const d = r.data || {};
+    const nTests = (d.tests||[]).length;
+    const nPhotos = (d.tests||[]).reduce((s,t)=>s+(t.photos||[]).length,0);
+    lines.push([d.customer,d.customNo,d.project,d.salesperson,d.experimenter,d.date,d.purpose,
+      STATUS_LABEL[r.status]||r.status, r.is_shared?'是':'否', nTests,nPhotos,d.conclusion,r.updated_at,r.updated_by]);
+  });
+  const csv = '\ufeff' + lines.map(l=>l.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `条件导出_${todayStr()}.csv`;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  toast(`✓ 已导出 ${filtered.length} 条记录`);
+});
+
 /* ============================================================
-   ⑰ 事件绑定
+   ⑬ 事件绑定 & 启动
    ============================================================ */
 $('#recordList').addEventListener('click', e=>{
   const card = e.target.closest('.card');
@@ -1693,36 +1658,11 @@ document.addEventListener('keydown', e=>{
   if (e.key==='Escape'){
     if (!$('#lightbox').hidden) $('#lightbox').hidden = true;
     if (!$('#tableView').hidden) $('#tableView').hidden = true;
+    closeSidebar();
   }
 });
 window.addEventListener('beforeunload', e=>{ if (dirty){ e.preventDefault(); e.returnValue=''; } });
 
-/* ============================================================
-   ⑱ CSV 导出
-   ============================================================ */
-$('#btnExportCsv').addEventListener('click', ()=>{
-  if (!records.length) { alert('暂无记录'); return; }
-  const head = ['客户','编号','项目','业务员','实验员','日期','试验目的','状态','共享','试验项数','照片数','结论','最后更新','最后修改人'];
-  const lines = [head];
-  records.slice().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at)).forEach(r=>{
-    const d = r.data || {};
-    const nTests = (d.tests||[]).length;
-    const nPhotos = (d.tests||[]).reduce((s,t)=>s+(t.photos||[]).length,0);
-    lines.push([d.customer,d.customNo,d.project,d.salesperson,d.experimenter,d.date,d.purpose,
-      STATUS_LABEL[r.status]||r.status, r.is_shared?'是':'否', nTests,nPhotos,d.conclusion,r.updated_at,r.updated_by]);
-  });
-  const csv = '\ufeff' + lines.map(l=>l.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
-  const blob = new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `实验记录_${todayStr()}.csv`;
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
-});
-
-/* ============================================================
-   ⑲ 实时订阅
-   ============================================================ */
 function subscribe(){
   if (!sb) return;
   if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
@@ -1737,9 +1677,6 @@ function subscribe(){
     .subscribe(status=>{ if (status==='SUBSCRIBED') setNet(true); });
 }
 
-/* ============================================================
-   ⑳ 启动
-   ============================================================ */
 (async function init(){
   if (!isConfigured) {
     document.body.insertAdjacentHTML('afterbegin',
@@ -1748,13 +1685,11 @@ function subscribe(){
     showLogin();
     return;
   }
-  // 先检查当前会话
   try {
     const { data: { session } } = await sb.auth.getSession();
     await handleSession(session);
   } catch(e) { console.error(e); showLogin(); }
 
-  // 监听登录状态变化
   sb.auth.onAuthStateChange(async (event, session)=>{
     if (event==='SIGNED_IN' || event==='TOKEN_REFRESHED' || event==='INITIAL_SESSION'){
       if (session && (!currentUser || currentUser.id !== session.user.id)) {
@@ -1767,7 +1702,6 @@ function subscribe(){
     }
   });
 
-  // 每分钟兜底刷新
   setInterval(()=>{ if (!document.hidden && currentUser) loadRecords(); }, 60000);
 })();
 
