@@ -10,7 +10,7 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
   background:#eef1f6;color:#1f2430;font-size:14px;-webkit-font-smoothing:antialiased}
 .app{display:grid;grid-template-columns:320px minmax(0,1fr);height:100vh}
 
-/* ===== 侧边栏（桌面端固定，手机端抽屉） ===== */
+/* ===== 侧边栏 ===== */
 .sidebar{background:#fff;border-right:1px solid #e3e6ec;display:flex;flex-direction:column;min-height:0}
 .sb-head{padding:9px;border-bottom:1px solid #eef0f4;display:flex;flex-direction:column;gap:6px}
 .brand{font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -186,30 +186,17 @@ table.data-table td.col-customer{font-weight:600}
   font-size:12.5px;z-index:1101;border-bottom:1px solid #fecaca;text-align:center}
 .banner code{background:#fee2e2;padding:2px 6px;border-radius:4px;font-family:monospace}
 
+/* 导出遮罩 */
+.export-loading{position:fixed;inset:0;background:rgba(255,255,255,.9);z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.export-loading .spinner{width:40px;height:40px;border:4px solid #e2e8f0;border-top-color:#2563eb;border-radius:50%;animation:spin 1s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
 @media(max-width:860px){
   body{overflow:auto}
   .app{grid-template-columns:1fr;height:auto; display: block;}
   .menu-btn { display: inline-flex !important; }
-  
-  /* 手机端抽屉侧边栏 */
-  .sidebar{
-    position: fixed;
-    left: -100%;
-    top: 0;
-    bottom: 0;
-    width: 85vw;
-    max-width: 320px;
-    height: 100vh;
-    z-index: 2000;
-    transition: left 0.3s ease;
-    border-right: 1px solid #e3e6ec;
-    box-shadow: 4px 0 15px rgba(0,0,0,0.15);
-    background: #fff;
-    display: flex;
-    flex-direction: column;
-  }
+  .sidebar{position:fixed;left:-100%;top:0;bottom:0;width:85vw;max-width:320px;height:100vh;z-index:2000;transition:left .3s;border-right:1px solid #e3e6ec;box-shadow:4px 0 15px rgba(0,0,0,.15);background:#fff;display:flex;flex-direction:column;}
   .sidebar.open{ left: 0; }
-
   .main{overflow:visible;padding:10px 10px 55px}
   .sheet{padding:12px 11px}
   .filter-row{grid-template-columns:1fr}
@@ -224,7 +211,7 @@ table.data-table td.col-customer{font-weight:600}
 @media print{
   body{overflow:visible;background:#fff}
   .app{display:block;height:auto}
-  .sidebar,.toolbar,.no-print,.toastbar,.lightbox,.modal,.login-wrap{display:none!important}
+  .sidebar,.toolbar,.no-print,.toastbar,.lightbox,.modal,.login-wrap,.export-loading{display:none!important}
   .main{overflow:visible;padding:0;height:auto}
   .sheet{box-shadow:none;border:none;padding:0;max-width:none}
   .form-row-inline{flex-wrap:nowrap!important;gap:2px 8px!important;align-items:flex-end}
@@ -309,7 +296,7 @@ table.data-table td.col-customer{font-weight:600}
     <div id="recordList" class="record-list"></div>
     <div class="sb-foot">
       <button class="btn" id="btnReload">刷新</button>
-      <button class="btn" id="btnExportCsv" style="display:none">按条件导出</button>
+      <button class="btn primary" id="btnExportPdf" style="display:none">📦 按条件导出PDF</button>
     </div>
   </aside>
 
@@ -351,7 +338,7 @@ table.data-table td.col-customer{font-weight:600}
 
         <div class="form-row-purpose">
           <span>试验目的：</span>
-          <input id="purpose" placeholder="">
+          <input id="purpose" placeholder="验证PP水附着力 / 改善流平性">
         </div>
 
         <div class="section">
@@ -418,12 +405,21 @@ table.data-table td.col-customer{font-weight:600}
   <img id="lbImg" alt="">
 </div>
 
+<div id="exportLoading" class="export-loading" hidden>
+  <div class="spinner"></div>
+  <div style="margin-top:16px; font-size:15px; font-weight:600; color:#2563eb;">正在生成 PDF 并打包，请勿关闭页面…</div>
+  <div id="exportProgress" style="margin-top:8px; font-size:13px; color:#64748b;">准备中…</div>
+</div>
+
 <div id="toast" class="toastbar"></div>
 
+<!-- 引入额外库：html2pdf -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
 <script>
 (function(){
 'use strict';
@@ -449,22 +445,13 @@ if (isConfigured && window.supabase) {
   catch(e) { console.error('Supabase 初始化失败', e); }
 }
 
-/* 全局状态 */
-let records   = [];
-let current   = null;
-let dirty     = false;
-let currentUser = null;   
-let currentProfile = null; 
-let isAdmin = false;
-let realtimeCh = null;
-let lightboxImages = [], lightboxIdx = 0;
-let uploading = false;
-let urlCache = {};        
-let loginMode = 'login';  
+let records = [], current = null, dirty = false;
+let currentUser = null, currentProfile = null, isAdmin = false;
+let realtimeCh = null, lightboxImages = [], lightboxIdx = 0, uploading = false;
+let urlCache = {}, loginMode = 'login';
 
 const HISTORY_LIMIT = 5;
-const undoStack = [];
-const redoStack = [];
+const undoStack = [], redoStack = [];
 
 const STATUS_LABEL = { draft:'草稿', submitted:'已提交', confirmed:'已确认' };
 const STATUS_CLASS = { draft:'draft', submitted:'submitted', confirmed:'confirmed' };
@@ -489,10 +476,10 @@ function markDirty(){ dirty = true; $('#statusMsg').textContent = current && cur
 function operatorName(){ return (currentProfile && currentProfile.name) || (currentUser && currentUser.email) || '未知'; }
 
 /* ============================================================
-   ② 编号自动生成逻辑
+   ② 编号自动生成
    ============================================================ */
 function generateNo(dateStr) {
-  const prefix = (dateStr || todayStr()).replace(/-/g, ''); // '20261202'
+  const prefix = (dateStr || todayStr()).replace(/-/g, '');
   let maxSuffix = 0;
   records.forEach(r => {
     const no = (r.data && r.data.customNo) || '';
@@ -505,34 +492,23 @@ function generateNo(dateStr) {
 }
 
 /* ============================================================
-   ③ 手机端抽屉侧边栏控制
+   ③ 手机端抽屉侧边栏
    ============================================================ */
-function openSidebar(){
-  $('#sidebar').classList.add('open');
-  $('#sidebarBackdrop').classList.add('open');
-}
-function closeSidebar(){
-  $('#sidebar').classList.remove('open');
-  $('#sidebarBackdrop').classList.remove('open');
-}
+function openSidebar(){ $('#sidebar').classList.add('open'); $('#sidebarBackdrop').classList.add('open'); }
+function closeSidebar(){ $('#sidebar').classList.remove('open'); $('#sidebarBackdrop').classList.remove('open'); }
 $('#btnMobileMenu').addEventListener('click', openSidebar);
 $('#sidebarBackdrop').addEventListener('click', closeSidebar);
 
 /* ============================================================
-   ④ 登录 / 注册
+   ④ 登录与会话
    ============================================================ */
 function emptyRecord(){
   return {
     id: null, status: 'draft', is_shared: true,
-    data: {
-      customer:'', customNo:'', project:'', salesperson:'', experimenter:'',
-      date: todayStr(), purpose:'',
-      plan_html: '', tests: [], conclusion: ''
-    },
+    data: { customer:'', customNo:'', project:'', salesperson:'', experimenter:'', date: todayStr(), purpose:'', plan_html: '', tests: [], conclusion: '' },
     created_by: '', created_by_uid: '', updated_by: '', updated_at: ''
   };
 }
-
 function showLogin(){ $('#loginWrap').style.display = 'flex'; $('#appWrap').style.display = 'none'; }
 function showApp(){ $('#loginWrap').style.display = 'none'; $('#appWrap').style.display = 'grid'; }
 
@@ -554,7 +530,6 @@ $('#btnLoginSubmit').addEventListener('click', async ()=>{
   const name = $('#loginName').value.trim();
   const phone = phoneToAuth(rawPhone);
   $('#loginErr').textContent = '';
-
   if (!phone || phone.replace(/\D/g,'').length < 11) { $('#loginErr').textContent = '请填写正确的手机号'; return; }
   if (!pwd || pwd.length < 6) { $('#loginErr').textContent = '密码至少 6 位'; return; }
 
@@ -565,21 +540,15 @@ $('#btnLoginSubmit').addEventListener('click', async ()=>{
       if (error) throw error;
     } else {
       if (!name) { $('#loginErr').textContent = '请填写姓名'; return; }
-      const { data, error } = await sb.auth.signUp({
-        phone, password: pwd, options: { data: { name } }
-      });
+      const { data, error } = await sb.auth.signUp({ phone, password: pwd, options: { data: { name } } });
       if (error) throw error;
       if (data && data.user && !data.session) {
-        $('#loginErr').textContent = '注册成功，请切换到登录';
-        toast('注册成功，请登录');
-        return;
+        $('#loginErr').textContent = '注册成功，请切换到登录'; toast('注册成功，请登录'); return;
       }
     }
   } catch (e) {
     $('#loginErr').textContent = (e.message || '操作失败').replace(/Auth.*?:\s*/,'');
-  } finally {
-    $('#btnLoginSubmit').disabled = false;
-  }
+  } finally { $('#btnLoginSubmit').disabled = false; }
 });
 
 $('#btnLogout').addEventListener('click', async ()=>{
@@ -587,12 +556,9 @@ $('#btnLogout').addEventListener('click', async ()=>{
   await sb.auth.signOut();
 });
 
-/* 会话监听 */
 async function handleSession(session){
   if (!session || !session.user) {
-    currentUser = null; currentProfile = null; isAdmin = false;
-    showLogin();
-    return;
+    currentUser = null; currentProfile = null; isAdmin = false; showLogin(); return;
   }
   currentUser = session.user;
   let profile = null;
@@ -603,34 +569,25 @@ async function handleSession(session){
   }
   currentProfile = profile || { id: currentUser.id, name: currentUser.phone || '未命名', role: 'member' };
   isAdmin = currentProfile.role === 'admin';
-
   $('#userName').textContent = currentProfile.name || '未命名';
   $('#userRole').textContent = isAdmin ? '主管' : '实验员';
   $('#userRole').className = 'role-tag' + (isAdmin ? ' admin' : '');
-
-  // 权限控制：主管才显示导出按钮
-  if (isAdmin) {
-    $('#btnExportCsv').style.display = '';
-  } else {
-    $('#btnExportCsv').style.display = 'none';
-  }
+  if (isAdmin) $('#btnExportPdf').style.display = '';
+  else $('#btnExportPdf').style.display = 'none';
 
   showApp();
   await loadRecords();
   subscribe();
-  if (!records.length) {
-    await newRecord();
-  } else {
+  if (!records.length) await newRecord();
+  else {
     const latest = records[0];
-    current = { id: latest.id, status: latest.status, is_shared: latest.is_shared,
-      data: latest.data, created_by: latest.created_by, created_by_uid: latest.created_by_uid,
-      updated_by: latest.updated_by, updated_at: latest.updated_at };
+    current = { id: latest.id, status: latest.status, is_shared: latest.is_shared, data: latest.data, created_by: latest.created_by, created_by_uid: latest.created_by_uid, updated_by: latest.updated_by, updated_at: latest.updated_at };
     await renderDetail();
   }
 }
 
 /* ============================================================
-   ⑤ 文件与图片处理
+   ⑤ 文件与图片
    ============================================================ */
 function renameExt(name, outputType){
   const base = String(name || 'image').replace(/\.[^.]+$/, '') || 'image';
@@ -641,38 +598,19 @@ async function compressImage(file, maxSizeBytes){
   if (!file || !file.type || !file.type.startsWith('image/')) return file;
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
   if (file.size <= maxSizeBytes) return file;
-
   return new Promise((resolve)=>{
-    const img = new Image();
-    const url = URL.createObjectURL(file);
+    const img = new Image(); const url = URL.createObjectURL(file);
     img.onload = ()=>{
       URL.revokeObjectURL(url);
-      const origW = img.naturalWidth || img.width;
-      const origH = img.naturalHeight || img.height;
+      const origW = img.naturalWidth || img.width; const origH = img.naturalHeight || img.height;
       if (!origW || !origH) { resolve(file); return; }
-
-      const MAX_DIM = 1920;
-      let startW = origW, startH = origH;
+      const MAX_DIM = 1920; let startW = origW, startH = origH;
       if (origW > MAX_DIM || origH > MAX_DIM) {
-        const ratio = Math.min(MAX_DIM/origW, MAX_DIM/origH);
-        startW = Math.round(origW*ratio);
-        startH = Math.round(origH*ratio);
+        const ratio = Math.min(MAX_DIM/origW, MAX_DIM/origH); startW = Math.round(origW*ratio); startH = Math.round(origH*ratio);
       }
-      const isPng = file.type === 'image/png';
-      const outputType = isPng ? 'image/png' : 'image/jpeg';
-
-      const draw = (w,h)=>{
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        const ctx = c.getContext('2d');
-        if (!isPng) { ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); }
-        ctx.drawImage(img,0,0,w,h);
-        return c;
-      };
-      const finish = (blob)=>{
-        if (!blob) { resolve(file); return; }
-        resolve(new File([blob], renameExt(file.name, outputType), { type: outputType, lastModified: Date.now() }));
-      };
+      const isPng = file.type === 'image/png'; const outputType = isPng ? 'image/png' : 'image/jpeg';
+      const draw = (w,h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'); if (!isPng) { ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); } ctx.drawImage(img,0,0,w,h); return c; };
+      const finish = (blob)=>{ if (!blob) { resolve(file); return; } resolve(new File([blob], renameExt(file.name, outputType), { type: outputType, lastModified: Date.now() })); };
       const tryC = (w,h,q,attempt)=>{
         const c = draw(w,h);
         c.toBlob((blob)=>{
@@ -689,7 +627,6 @@ async function compressImage(file, maxSizeBytes){
     img.src = url;
   });
 }
-
 async function primeSigned(paths){
   if (!sb || !paths || !paths.length) return;
   const need = paths.filter(p => p && (!urlCache[p] || urlCache[p].expires < Date.now()));
@@ -698,12 +635,8 @@ async function primeSigned(paths){
     const chunk = need.slice(i, i+100);
     try {
       const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(chunk, 3600);
-      if (!error && data) {
-        data.forEach(d=>{
-          if (d.signedUrl) urlCache[d.path] = { url: d.signedUrl, expires: Date.now() + 50*60*1000 };
-        });
-      }
-    } catch(e) { console.warn('签名失败', e); }
+      if (!error && data) data.forEach(d=>{ if (d.signedUrl) urlCache[d.path] = { url: d.signedUrl, expires: Date.now() + 50*60*1000 }; });
+    } catch(e) {}
   }
 }
 function urlOf(path){ return (urlCache[path] && urlCache[path].url) || ''; }
@@ -711,192 +644,98 @@ async function getSignedUrl(path){ await primeSigned([path]); return urlOf(path)
 
 async function hydratePlanImages(html){
   if (!html) return html;
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html;
-  const imgs = Array.from(tmp.querySelectorAll('img'));
-  if (!imgs.length) return html;
-
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const imgs = Array.from(tmp.querySelectorAll('img')); if (!imgs.length) return html;
   const paths = [];
   imgs.forEach(img=>{
     let p = img.getAttribute('data-path');
-    if (!p) {
-      const src = img.getAttribute('src') || '';
-      const m = src.match(/\/lab-attachments\/(.+?)(\?|$)/);
-      if (m && m[1]) { p = decodeURIComponent(m[1]); img.setAttribute('data-path', p); }
-    }
+    if (!p) { const src = img.getAttribute('src') || ''; const m = src.match(/\/lab-attachments\/(.+?)(\?|$)/); if (m && m[1]) { p = decodeURIComponent(m[1]); img.setAttribute('data-path', p); } }
     if (p) paths.push(p);
   });
   if (paths.length) await primeSigned(paths);
-  imgs.forEach(img=>{
-    const p = img.getAttribute('data-path');
-    if (p) { const u = urlOf(p); if (u) img.setAttribute('src', u); }
-  });
+  imgs.forEach(img=>{ const p = img.getAttribute('data-path'); if (p) { const u = urlOf(p); if (u) img.setAttribute('src', u); } });
   return tmp.innerHTML;
 }
-
 async function uploadFile(file, folder){
   if (!sb) { toast('Supabase 未配置'); return null; }
   if (!currentUser) { toast('请先登录'); return null; }
-
-  if (file && file.type && file.type.startsWith('image/')) {
-    try { file = await compressImage(file, 500*1024); } catch(e) {}
-  }
-
+  if (file && file.type && file.type.startsWith('image/')) { try { file = await compressImage(file, 500*1024); } catch(e) {} }
   const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2,8)}_${safeName(file.name)}`;
-  const { error } = await sb.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '31536000', upsert: false, contentType: file.type || undefined
-  });
+  const { error } = await sb.storage.from(BUCKET).upload(path, file, { cacheControl: '31536000', upsert: false, contentType: file.type || undefined });
   if (error) { console.error(error); toast('上传失败：' + error.message); return null; }
-  await primeSigned([path]);
-  return path;
+  await primeSigned([path]); return path;
 }
 
 /* ============================================================
    ⑥ 富文本编辑器
    ============================================================ */
 const planEditor = $('#planEditor');
-
 function sanitizeHtml(html){
   const doc = new DOMParser().parseFromString(html, 'text/html');
   doc.querySelectorAll('script,style,link,meta,iframe').forEach(el=>el.remove());
-  doc.querySelectorAll('*').forEach(el=>{
-    ['class','id','width','height','align','valign','border','cellpadding','cellspacing',
-     'bgcolor','color','face','size'].forEach(a=>el.removeAttribute(a));
-    Array.from(el.attributes||[]).forEach(attr=>{
-      if (attr.name.startsWith('on')) el.removeAttribute(attr.name);
-    });
-  });
+  doc.querySelectorAll('*').forEach(el=>{ ['class','id','width','height','align','valign','border','cellpadding','cellspacing','bgcolor','color','face','size'].forEach(a=>el.removeAttribute(a)); Array.from(el.attributes||[]).forEach(attr=>{ if (attr.name.startsWith('on')) el.removeAttribute(attr.name); }); });
   Array.from(doc.querySelectorAll('table')).forEach(cleanTable);
   return doc.body.innerHTML;
 }
-function isCellEmpty(cell){
-  if (!cell) return true;
-  if ((cell.textContent||'').replace(/\s+/g,'').trim()) return false;
-  if (cell.querySelector('img,svg,video,canvas')) return false;
-  return true;
-}
+function isCellEmpty(cell){ if (!cell) return true; if ((cell.textContent||'').replace(/\s+/g,'').trim()) return false; if (cell.querySelector('img,svg,video,canvas')) return false; return true; }
 function cleanTable(table){
   if (!table) return;
-  let hasSpan = false;
-  table.querySelectorAll('td,th').forEach(c=>{ if(c.hasAttribute('colspan')||c.hasAttribute('rowspan')) hasSpan=true; });
+  let hasSpan = false; table.querySelectorAll('td,th').forEach(c=>{ if(c.hasAttribute('colspan')||c.hasAttribute('rowspan')) hasSpan=true; });
   if (hasSpan) return;
-  const rows = Array.from(table.querySelectorAll('tr'));
-  if (!rows.length) return;
+  const rows = Array.from(table.querySelectorAll('tr')); if (!rows.length) return;
   const grid = rows.map(tr=>Array.from(tr.querySelectorAll('td,th')));
   let maxCols = 0; grid.forEach(cs=>{ maxCols = Math.max(maxCols, cs.length); });
   if (!maxCols) return;
-  const colHas = new Array(maxCols).fill(false);
-  grid.forEach(cs=>cs.forEach((c,i)=>{ if(!isCellEmpty(c)) colHas[i]=true; }));
+  const colHas = new Array(maxCols).fill(false); grid.forEach(cs=>cs.forEach((c,i)=>{ if(!isCellEmpty(c)) colHas[i]=true; }));
   for (let c=maxCols-1;c>=0;c--) if(!colHas[c]) grid.forEach(cs=>{ if(cs[c]) cs[c].remove(); });
-  Array.from(table.querySelectorAll('tr')).forEach(tr=>{
-    const cs = Array.from(tr.querySelectorAll('td,th'));
-    if (!cs.length || cs.every(isCellEmpty)) tr.remove();
-  });
+  Array.from(table.querySelectorAll('tr')).forEach(tr=>{ const cs = Array.from(tr.querySelectorAll('td,th')); if (!cs.length || cs.every(isCellEmpty)) tr.remove(); });
   if (!table.querySelector('tr')) table.remove();
 }
-
 async function insertImageFile(file){
-  const path = await uploadFile(file, 'plans');
-  if (!path) return;
-  const u = urlOf(path) || '';
-  planEditor.focus();
+  const path = await uploadFile(file, 'plans'); if (!path) return;
+  const u = urlOf(path) || ''; planEditor.focus();
   document.execCommand('insertHTML', false, `<img data-path="${esc(path)}" src="${esc(u)}" alt="">`);
 }
 
 planEditor.addEventListener('paste', async (e)=>{
-  if (!current) return;
-  const cd = e.clipboardData;
-  if (!cd) return;
+  if (!current) return; const cd = e.clipboardData; if (!cd) return;
   pushUndo('粘贴内容到方案');
-
   const imageItems = Array.from(cd.items||[]).filter(it=>it.kind==='file'&&it.type&&it.type.startsWith('image/'));
-  if (imageItems.length) {
-    e.preventDefault();
-    for (const it of imageItems) { const f = it.getAsFile(); if (f) await insertImageFile(f); }
-    markDirty(); return;
-  }
+  if (imageItems.length) { e.preventDefault(); for (const it of imageItems) { const f = it.getAsFile(); if (f) await insertImageFile(f); } markDirty(); return; }
   const html = cd.getData('text/html');
-  if (html) {
-    e.preventDefault();
-    const clean = sanitizeHtml(html);
-    document.execCommand('insertHTML', false, clean);
-    await uploadInlineImages();
-    markDirty(); return;
-  }
-  const text = cd.getData('text/plain');
-  if (text) { e.preventDefault(); document.execCommand('insertText', false, text); markDirty(); }
+  if (html) { e.preventDefault(); const clean = sanitizeHtml(html); document.execCommand('insertHTML', false, clean); await uploadInlineImages(); markDirty(); return; }
+  const text = cd.getData('text/plain'); if (text) { e.preventDefault(); document.execCommand('insertText', false, text); markDirty(); }
 });
-
 planEditor.addEventListener('input', markDirty);
-
 async function uploadInlineImages(){
   const imgs = Array.from(planEditor.querySelectorAll('img'));
   for (const img of imgs) {
     const src = img.getAttribute('src') || '';
     if (src.startsWith('data:')) {
       try {
-        const resp = await fetch(src);
-        const blob = await resp.blob();
-        const ext = (blob.type.split('/')[1]||'png').split(';')[0];
-        const file = new File([blob], `pasted_${Date.now()}.${ext}`, { type: blob.type });
-        const path = await uploadFile(file, 'plans');
-        if (path) {
-          img.setAttribute('data-path', path);
-          img.setAttribute('src', urlOf(path));
-        }
-      } catch(err) { console.error(err); }
+        const resp = await fetch(src); const blob = await resp.blob(); const ext = (blob.type.split('/')[1]||'png').split(';')[0];
+        const file = new File([blob], `pasted_${Date.now()}.${ext}`, { type: blob.type }); const path = await uploadFile(file, 'plans');
+        if (path) { img.setAttribute('data-path', path); img.setAttribute('src', urlOf(path)); }
+      } catch(err) {}
     }
   }
 }
-
-$('#btnInsertImage').addEventListener('click', ()=>{
-  if (!current) return;
-  const inp = document.createElement('input');
-  inp.type='file'; inp.accept='image/*'; inp.multiple=true;
-  inp.onchange = async ()=>{
-    pushUndo('插入图片');
-    for (const f of inp.files) await insertImageFile(f);
-    markDirty();
-    if (current.id) await saveCurrent(true);
-  };
-  inp.click();
-});
-
-$('#btnClearPlan').addEventListener('click', ()=>{
-  if (!current) return;
-  if (!planEditor.innerHTML.trim()) { toast('方案已经是空的'); return; }
-  if (!confirm('清空整个试验方案？')) return;
-  pushUndo('清空方案');
-  planEditor.innerHTML = '';
-  markDirty();
-});
+$('#btnInsertImage').addEventListener('click', ()=>{ if (!current) return; const inp = document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.multiple=true; inp.onchange = async ()=>{ pushUndo('插入图片'); for (const f of inp.files) await insertImageFile(f); markDirty(); if (current.id) await saveCurrent(true); }; inp.click(); });
+$('#btnClearPlan').addEventListener('click', ()=>{ if (!current) return; if (!planEditor.innerHTML.trim()) { toast('方案已经是空的'); return; } if (!confirm('清空整个试验方案？')) return; pushUndo('清空方案'); planEditor.innerHTML = ''; markDirty(); });
 
 /* ============================================================
-   ⑦ 字段提取相关（已去掉编号识别）
+   ⑦ 字段提取
    ============================================================ */
 const FIELD_KEYWORDS = {
-  customer:     ['客户名称','客户名','客户'],
-  project:      ['项目编号','项目名称','项目号','项目'],
-  salesperson:  ['业务员','销售人员','销售员','跟单员','业务'],
-  experimenter: ['实验员','试验员','测试员','检测员','实验人员'],
-  purpose:      ['试验目的','实验目的','试验目标','实验目标','目的']
+  customer: ['客户名称','客户名','客户'], project: ['项目编号','项目名称','项目号','项目'],
+  salesperson: ['业务员','销售人员','销售员','跟单员','业务'], experimenter: ['实验员','试验员','测试员','检测员','实验人员'], purpose: ['试验目的','实验目的','试验目标','实验目标','目的']
 };
-const ALL_KW_ITEMS = (()=>{
-  const arr = [];
-  Object.entries(FIELD_KEYWORDS).forEach(([f,kws])=>kws.forEach(kw=>arr.push({kw,field:f})));
-  arr.sort((a,b)=>b.kw.length - a.kw.length);
-  return arr;
-})();
+const ALL_KW_ITEMS = (()=>{ const arr = []; Object.entries(FIELD_KEYWORDS).forEach(([f,kws])=>kws.forEach(kw=>arr.push({kw,field:f}))); arr.sort((a,b)=>b.kw.length - a.kw.length); return arr; })();
 const KW_ESCAPED = ALL_KW_ITEMS.map(x=>x.kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
 const INLINE_BRACKET_RE = new RegExp('(' + KW_ESCAPED + ')\\s*[:：]?\\s*《([^》]+)》','g');
 const INLINE_COLON_RE = new RegExp('(' + KW_ESCAPED + ')\\s*[:：]\\s*','g');
 function kwToField(kw){ for (const x of ALL_KW_ITEMS) if (x.kw===kw) return x.field; return null; }
-function exactKeyword(text){
-  const t = String(text||'').trim();
-  if (!t) return null;
-  for (const x of ALL_KW_ITEMS) if (t===x.kw||t===x.kw+'：'||t===x.kw+':'||t===x.kw+' ') return x;
-  return null;
-}
+function exactKeyword(text){ const t = String(text||'').trim(); if (!t) return null; for (const x of ALL_KW_ITEMS) if (t===x.kw||t===x.kw+'：'||t===x.kw+':'||t===x.kw+' ') return x; return null; }
 function extractBracket(text){ const m = String(text||'').match(/《([^》]+)》/); return m ? m[1].trim() : ''; }
 function allFieldsFilled(r){ return !!(r.customer&&r.project&&r.salesperson&&r.experimenter&&r.purpose); }
 function parseTableStructure(table, result){
@@ -906,62 +745,33 @@ function parseTableStructure(table, result){
     const row = grid[r]; const kwCols = {};
     for (let c=0;c<row.length;c++){ const it = exactKeyword(row[c].text); if (it && !kwCols[it.field]) kwCols[it.field] = c; }
     if (!Object.keys(kwCols).length) continue;
-    for (const f in kwCols){
-      if (result[f]) continue; const c = kwCols[f];
-      if (c+1<row.length){ const v = extractBracket(row[c+1].text); if (v) result[f]=v; }
-    }
-    if (r+1<grid.length){
-      const dr = grid[r+1];
-      for (const f in kwCols){
-        if (result[f]) continue; const c = kwCols[f];
-        if (c<dr.length){ const v = extractBracket(dr[c].text); if (v) result[f]=v; }
-      }
-    }
+    for (const f in kwCols){ if (result[f]) continue; const c = kwCols[f]; if (c+1<row.length){ const v = extractBracket(row[c+1].text); if (v) result[f]=v; } }
+    if (r+1<grid.length){ const dr = grid[r+1]; for (const f in kwCols){ if (result[f]) continue; const c = kwCols[f]; if (c<dr.length){ const v = extractBracket(dr[c].text); if (v) result[f]=v; } } }
   }
-  for (let r=0;r<grid.length;r++){
-    for (let c=0;c+1<grid[r].length;c++){
-      const it = exactKeyword(grid[r][c].text);
-      if (!it || result[it.field]) continue;
-      const v = extractBracket(grid[r][c+1].text);
-      if (v) result[it.field] = v;
-    }
-  }
+  for (let r=0;r<grid.length;r++){ for (let c=0;c+1<grid[r].length;c++){ const it = exactKeyword(grid[r][c].text); if (!it || result[it.field]) continue; const v = extractBracket(grid[r][c+1].text); if (v) result[it.field] = v; } }
 }
 function extractFieldsFromTables(tables){
-  const result = { customer:'',project:'',salesperson:'',experimenter:'',purpose:'' };
-  if (!tables || !tables.length) return result;
+  const result = { customer:'',project:'',salesperson:'',experimenter:'',purpose:'' }; if (!tables || !tables.length) return result;
   for (const table of tables){
     const cells = Array.from(table.querySelectorAll('td,th'));
     for (const cell of cells){
-      const text = (cell.textContent||'').replace(/\s+/g,' ').trim();
-      if (!text) continue;
-      INLINE_BRACKET_RE.lastIndex = 0; let m;
-      while ((m = INLINE_BRACKET_RE.exec(text)) !== null){
-        const f = kwToField(m[1]);
-        if (f && m[2].trim() && !result[f]) result[f] = m[2].trim();
-      }
+      const text = (cell.textContent||'').replace(/\s+/g,' ').trim(); if (!text) continue;
+      INLINE_BRACKET_RE.lastIndex = 0; let m; while ((m = INLINE_BRACKET_RE.exec(text)) !== null){ const f = kwToField(m[1]); if (f && m[2].trim() && !result[f]) result[f] = m[2].trim(); }
     }
     if (allFieldsFilled(result)) return result;
   }
-  for (const table of tables){
-    parseTableStructure(table, result);
-    if (allFieldsFilled(result)) return result;
-  }
+  for (const table of tables){ parseTableStructure(table, result); if (allFieldsFilled(result)) return result; }
   if (!allFieldsFilled(result)){
     for (const table of tables){
       const cells = Array.from(table.querySelectorAll('td,th'));
       for (const cell of cells){
-        const text = (cell.textContent||'').replace(/\s+/g,' ').trim();
-        if (!text) continue;
+        const text = (cell.textContent||'').replace(/\s+/g,' ').trim(); if (!text) continue;
         INLINE_COLON_RE.lastIndex = 0; const matches = []; let m;
         while ((m = INLINE_COLON_RE.exec(text)) !== null) matches.push({kw:m[1],start:m.index,valueStart:m.index+m[0].length});
         for (let i=0;i<matches.length;i++){
-          const cur = matches[i];
-          const next = (i+1<matches.length) ? matches[i+1].start : text.length;
-          let val = text.substring(cur.valueStart, next).trim();
-          val = val.replace(/^《|》$/g,'').trim().replace(/[,，;；\s]+$/,'').trim();
-          const f = kwToField(cur.kw);
-          if (f && val && !result[f]) result[f] = val;
+          const cur = matches[i]; const next = (i+1<matches.length) ? matches[i+1].start : text.length;
+          let val = text.substring(cur.valueStart, next).trim(); val = val.replace(/^《|》$/g,'').trim().replace(/[,，;；\s]+$/,'').trim();
+          const f = kwToField(cur.kw); if (f && val && !result[f]) result[f] = val;
         }
       }
       if (allFieldsFilled(result)) break;
@@ -971,123 +781,73 @@ function extractFieldsFromTables(tables){
 }
 
 /* ============================================================
-   ⑧ 解析文档
+   ⑧ 文档解析
    ============================================================ */
 function sheetToCleanHtml(ws){
-  let data;
-  try { data = XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:'', blankrows:false}); } catch(e) { return ''; }
+  let data; try { data = XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:'', blankrows:false}); } catch(e) { return ''; }
   if (!data || !data.length) return '';
   const rows = data.filter(r=>r && r.some(c=>String(c==null?'':c).trim()!==''));
   if (!rows.length) return '';
-  let maxCol = 0;
-  rows.forEach(r=>{ for(let i=r.length-1;i>=0;i--){ if(String(r[i]==null?'':r[i]).trim()!==''){ maxCol=Math.max(maxCol,i+1); break; } } });
+  let maxCol = 0; rows.forEach(r=>{ for(let i=r.length-1;i>=0;i--){ if(String(r[i]==null?'':r[i]).trim()!==''){ maxCol=Math.max(maxCol,i+1); break; } } });
   if (!maxCol) return '';
-  const colHas = new Array(maxCol).fill(false);
-  rows.forEach(r=>{ for(let c=0;c<maxCol;c++){ if(String(r[c]==null?'':r[c]).trim()!=='') colHas[c]=true; } });
-  let html = '<table>';
-  rows.forEach(r=>{
-    html += '<tr>';
-    for (let c=0;c<maxCol;c++){ if(!colHas[c]) continue; const v = r[c]==null?'':String(r[c]); html += `<td>${esc(v).replace(/\n/g,'<br>')}</td>`; }
-    html += '</tr>';
-  });
-  html += '</table>';
+  const colHas = new Array(maxCol).fill(false); rows.forEach(r=>{ for(let c=0;c<maxCol;c++){ if(String(r[c]==null?'':r[c]).trim()!=='') colHas[c]=true; } });
+  let html = '<table>'; rows.forEach(r=>{ html += '<tr>'; for (let c=0;c<maxCol;c++){ if(!colHas[c]) continue; const v = r[c]==null?'':String(r[c]); html += `<td>${esc(v).replace(/\n/g,'<br>')}</td>`; } html += '</tr>'; }); html += '</table>';
   return html;
 }
-
 async function parseDocxFull(arrayBuffer){
-  let bodyHtml = '';
-  try { if (window.mammoth){ const r = await mammoth.convertToHtml({ arrayBuffer }); bodyHtml = r.value || ''; } } catch(e) {}
+  let bodyHtml = ''; try { if (window.mammoth){ const r = await mammoth.convertToHtml({ arrayBuffer }); bodyHtml = r.value || ''; } } catch(e) {}
   const oleTables = [];
-  try {
-    if (window.JSZip && window.XLSX){
-      const zip = await JSZip.loadAsync(arrayBuffer);
-      const paths = Object.keys(zip.files).filter(p=>/^word\/embeddings\//i.test(p) && /\.(xlsx|xls)$/i.test(p));
-      for (const p of paths){
-        try {
-          const bin = await zip.file(p).async('arraybuffer');
-          const wb = XLSX.read(bin, {type:'arraybuffer'});
-          wb.SheetNames.forEach(sn=>{ const ws = wb.Sheets[sn]; if (!ws) return; const html = sheetToCleanHtml(ws); if (html) oleTables.push({sheetName:sn, html}); });
-        } catch(e) {}
-      }
+  try { if (window.JSZip && window.XLSX){
+    const zip = await JSZip.loadAsync(arrayBuffer);
+    const paths = Object.keys(zip.files).filter(p=>/^word\/embeddings\//i.test(p) && /\.(xlsx|xls)$/i.test(p));
+    for (const p of paths){
+      try { const bin = await zip.file(p).async('arraybuffer'); const wb = XLSX.read(bin, {type:'arraybuffer'}); wb.SheetNames.forEach(sn=>{ const ws = wb.Sheets[sn]; if (!ws) return; const html = sheetToCleanHtml(ws); if (html) oleTables.push({sheetName:sn, html}); }); } catch(e) {}
     }
-  } catch(e) {}
+  } } catch(e) {}
   let planHtml = '';
   if (oleTables.length) planHtml = oleTables.map(t=>sanitizeHtml(t.html)).join('');
-  else {
-    const bodyDoc = new DOMParser().parseFromString(bodyHtml || '', 'text/html');
-    const tables = Array.from(bodyDoc.querySelectorAll('table'));
-    planHtml = tables.length ? tables.map(t=>sanitizeHtml(t.outerHTML)).join('') : sanitizeHtml(bodyHtml);
-  }
+  else { const bodyDoc = new DOMParser().parseFromString(bodyHtml || '', 'text/html'); const tables = Array.from(bodyDoc.querySelectorAll('table')); planHtml = tables.length ? tables.map(t=>sanitizeHtml(t.outerHTML)).join('') : sanitizeHtml(bodyHtml); }
   const allTables = [];
   if (planHtml){ const pd = new DOMParser().parseFromString(planHtml,'text/html'); Array.from(pd.querySelectorAll('table')).forEach(t=>allTables.push(t)); }
   if (bodyHtml){ const bd = new DOMParser().parseFromString(bodyHtml,'text/html'); Array.from(bd.querySelectorAll('table')).forEach(t=>{ if (!allTables.some(x=>x.outerHTML===t.outerHTML)) allTables.push(t); }); }
   return { planHtml, fields: extractFieldsFromTables(allTables) };
 }
-
 $('#btnUploadDoc').addEventListener('click', ()=> $('#docFileInput').click());
 $('#docFileInput').addEventListener('change', async (e)=>{
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f || !current) return;
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !current) return;
   try {
     let planHtml = ''; let fields = { customer:'',project:'',salesperson:'',experimenter:'',purpose:'' };
     const lower = f.name.toLowerCase();
-    if (lower.endsWith('.docx')){
-      toast('正在解析 Word 文档…');
-      const ab = await f.arrayBuffer(); const r = await parseDocxFull(ab);
-      planHtml = r.planHtml; fields = r.fields;
-    } else if (lower.endsWith('.html')||lower.endsWith('.htm')){
-      const html = await f.text(); const doc = new DOMParser().parseFromString(html,'text/html');
-      const tables = Array.from(doc.querySelectorAll('table'));
-      planHtml = tables.length ? tables.map(t=>sanitizeHtml(t.outerHTML)).join('') : sanitizeHtml(doc.body.innerHTML);
-      fields = extractFieldsFromTables(tables);
-    } else {
-      const text = await f.text(); planHtml = text.split('\n').map(l=>l.trim()?`<p>${esc(l)}</p>`:'').join('');
-    }
+    if (lower.endsWith('.docx')){ toast('正在解析 Word 文档…'); const ab = await f.arrayBuffer(); const r = await parseDocxFull(ab); planHtml = r.planHtml; fields = r.fields; }
+    else if (lower.endsWith('.html')||lower.endsWith('.htm')){ const html = await f.text(); const doc = new DOMParser().parseFromString(html,'text/html'); const tables = Array.from(doc.querySelectorAll('table')); planHtml = tables.length ? tables.map(t=>sanitizeHtml(t.outerHTML)).join('') : sanitizeHtml(doc.body.innerHTML); fields = extractFieldsFromTables(tables); }
+    else { const text = await f.text(); planHtml = text.split('\n').map(l=>l.trim()?`<p>${esc(l)}</p>`:'').join(''); }
     if (!planHtml.trim()) { alert('文档中没有可识别的内容'); return; }
     if (planEditor.innerHTML.trim() && !confirm('当前方案已有内容，是否替换？')) return;
-
-    pushUndo('上传方案文档');
-    planEditor.innerHTML = planHtml;
-
+    pushUndo('上传方案文档'); planEditor.innerHTML = planHtml;
     const fills = [];
     if (fields.customer)     { $('#customer').value = fields.customer; fills.push('客户'); }
     if (fields.project)      { $('#project').value = fields.project; fills.push('项目'); }
     if (fields.salesperson)  { $('#salesperson').value = fields.salesperson; fills.push('业务员'); }
     if (fields.experimenter) { $('#experimenter').value = fields.experimenter; fills.push('实验员'); }
     if (fields.purpose)      { $('#purpose').value = fields.purpose; fills.push('试验目的'); }
-
-    markDirty();
-    if (current.id) await saveCurrent(true);
+    markDirty(); if (current.id) await saveCurrent(true);
     toast(`✓ 已导入方案${fills.length?'，识别：'+fills.join('、'):''}`, 3200);
-  } catch(err) { console.error(err); alert('解析失败：' + err.message); }
+  } catch(err) { alert('解析失败：' + err.message); }
 });
 
 /* ============================================================
-   ⑨ 测试项
+   ⑨ 测试项 & Lightbox
    ============================================================ */
 async function renderTests(){
-  const wrap = $('#testsWrap');
-  const tests = (current && current.data.tests) || [];
-  if (!tests.length){
-    wrap.innerHTML = '<div class="hint" style="padding:12px;text-align:center;background:#fafbfc;border-radius:8px;border:1px dashed #dfe3ea">还没有测试项，点击上方「＋ 添加测试项」开始记录。</div>';
-    return;
-  }
-  const allPaths = [];
-  tests.forEach(t=>(t.photos||[]).forEach(p=>p.path&&allPaths.push(p.path)));
+  const wrap = $('#testsWrap'); const tests = (current && current.data.tests) || [];
+  if (!tests.length){ wrap.innerHTML = '<div class="hint" style="padding:12px;text-align:center;background:#fafbfc;border-radius:8px;border:1px dashed #dfe3ea">还没有测试项，点击上方「＋ 添加测试项」开始记录。</div>'; return; }
+  const allPaths = []; tests.forEach(t=>(t.photos||[]).forEach(p=>p.path&&allPaths.push(p.path)));
   if (allPaths.length) await primeSigned(allPaths);
   wrap.innerHTML = tests.map((t,i)=>testItemHtml(t,i,false)).join('');
 }
 function testItemHtml(t, idx, readonly){
-  const photos = t.photos || [];
-  const hasPhotos = photos.length > 0;
-  const thumbs = photos.map((p,i)=>{
-    const u = urlOf(p.path) || '';
-    return `<div class="thumb" data-test-idx="${idx}" data-photo-idx="${i}" data-path="${esc(p.path||'')}">
-      <img src="${esc(u)}" alt="" loading="lazy">
-      <div class="thumb-time">${esc(p.name||'')}</div>
-      <button type="button" class="thumb-del" data-del-photo="${i}" data-test-idx="${idx}">×</button>
-    </div>`;
-  }).join('');
+  const photos = t.photos || []; const hasPhotos = photos.length > 0;
+  const thumbs = photos.map((p,i)=>{ const u = urlOf(p.path) || ''; return `<div class="thumb" data-test-idx="${idx}" data-photo-idx="${i}" data-path="${esc(p.path||'')}"><img src="${esc(u)}" alt="" loading="lazy"><div class="thumb-time">${esc(p.name||'')}</div><button type="button" class="thumb-del" data-del-photo="${i}" data-test-idx="${idx}">×</button></div>`; }).join('');
   const addThumb = `<div class="thumb add" data-add-photo="${idx}"><div class="plus">＋</div>拍照</div>`;
   const gridClass = hasPhotos ? 'thumb-grid' : 'thumb-grid is-empty';
   const isEmpty = !t.name && !t.notes && !hasPhotos;
@@ -1095,442 +855,159 @@ function testItemHtml(t, idx, readonly){
   return `<div class="${itemClass}" data-idx="${idx}">
     <div class="test-head">
       <input class="test-name" data-field="name" data-idx="${idx}" value="${esc(t.name||'')}" placeholder="测试项名称（如：附着力 / 耐候性）">
-      <select class="test-status" data-field="status" data-idx="${idx}">
-        ${Object.entries(TEST_STATUS).map(([k,v])=>`<option value="${k}"${t.status===k?' selected':''}>${v}</option>`).join('')}
-      </select>
+      <select class="test-status" data-field="status" data-idx="${idx}">${Object.entries(TEST_STATUS).map(([k,v])=>`<option value="${k}"${t.status===k?' selected':''}>${v}</option>`).join('')}</select>
       <button type="button" class="btn sm danger no-print" data-del-test="${idx}" style="margin-left:auto">删除</button>
     </div>
     <div class="${gridClass}">${thumbs}${addThumb}</div>
     <textarea class="test-notes" data-field="notes" data-idx="${idx}" placeholder="文字说明（可选）">${esc(t.notes||'')}</textarea>
-    <div class="test-meta">
-      <span>创建：${esc(t.createdBy||'')} · ${esc(fmtTime(t.createdAt))}</span>
-    </div>
+    <div class="test-meta"><span>创建：${esc(t.createdBy||'')} · ${esc(fmtTime(t.createdAt))}</span></div>
   </div>`;
 }
-
 $('#btnAddTest').addEventListener('click', ()=>{
-  if (!current) return;
-  pushUndo('添加测试项');
+  if (!current) return; pushUndo('添加测试项');
   if (!current.data.tests) current.data.tests = [];
-  current.data.tests.push({
-    id: uuid(), name: '', status: 'pending', photos: [], notes: '',
-    createdAt: new Date().toISOString(), createdBy: operatorName(),
-    updatedAt: new Date().toISOString()
-  });
-  renderTests().then(()=>{
-    const inputs = $$('#testsWrap .test-name');
-    if (inputs.length) inputs[inputs.length-1].focus();
-  });
-  markDirty();
-  if (current.id) saveCurrent(true);
+  current.data.tests.push({ id: uuid(), name: '', status: 'pending', photos: [], notes: '', createdAt: new Date().toISOString(), createdBy: operatorName(), updatedAt: new Date().toISOString() });
+  renderTests().then(()=>{ const inputs = $$('#testsWrap .test-name'); if (inputs.length) inputs[inputs.length-1].focus(); });
+  markDirty(); if (current.id) saveCurrent(true);
 });
 $('#testsWrap').addEventListener('input', e=>{
-  const idx = e.target.dataset.idx, field = e.target.dataset.field;
-  if (idx==null || !field || !current) return;
-  const t = current.data.tests[parseInt(idx,10)];
-  if (!t) return;
-  t[field] = e.target.value;
-  t.updatedAt = new Date().toISOString();
-  const itemEl = e.target.closest('.test-item');
-  if (itemEl){
-    const empty = !t.name && !t.notes && (!t.photos || !t.photos.length);
-    itemEl.classList.toggle('is-empty', empty);
-  }
+  const idx = e.target.dataset.idx, field = e.target.dataset.field; if (idx==null || !field || !current) return;
+  const t = current.data.tests[parseInt(idx,10)]; if (!t) return;
+  t[field] = e.target.value; t.updatedAt = new Date().toISOString();
+  const itemEl = e.target.closest('.test-item'); if (itemEl){ const empty = !t.name && !t.notes && (!t.photos || !t.photos.length); itemEl.classList.toggle('is-empty', empty); }
   markDirty();
 });
 $('#testsWrap').addEventListener('change', e=>{
-  if (e.target.classList.contains('test-status')){
-    const idx = parseInt(e.target.dataset.idx,10);
-    const t = current && current.data.tests[idx];
-    if (!t) return;
-    t.status = e.target.value;
-    t.updatedAt = new Date().toISOString();
-    const itemEl = e.target.closest('.test-item');
-    itemEl.className = `test-item ${e.target.value}${itemEl.classList.contains('is-empty')?' is-empty':''}`;
-    markDirty();
-  }
+  if (e.target.classList.contains('test-status')){ const idx = parseInt(e.target.dataset.idx,10); const t = current && current.data.tests[idx]; if (!t) return; t.status = e.target.value; t.updatedAt = new Date().toISOString(); const itemEl = e.target.closest('.test-item'); itemEl.className = `test-item ${e.target.value}${itemEl.classList.contains('is-empty')?' is-empty':''}`; markDirty(); }
 });
 $('#testsWrap').addEventListener('click', async e=>{
   if (!current) return;
   const delTest = e.target.closest('[data-del-test]');
-  if (delTest){
-    const idx = parseInt(delTest.dataset.delTest,10);
-    if (!confirm('删除这个测试项及其照片？')) return;
-    pushUndo('删除测试项');
-    const t = current.data.tests[idx];
-    if (t && t.photos && t.photos.length && isAdmin){
-      try { await sb.storage.from(BUCKET).remove(t.photos.map(p=>p.path).filter(Boolean)); } catch(err){}
-    }
-    current.data.tests.splice(idx,1);
-    await renderTests();
-    markDirty();
-    if (current.id) saveCurrent(true);
-    return;
-  }
+  if (delTest){ const idx = parseInt(delTest.dataset.delTest,10); if (!confirm('删除这个测试项及其照片？')) return; pushUndo('删除测试项'); const t = current.data.tests[idx]; if (t && t.photos && t.photos.length && isAdmin){ try { await sb.storage.from(BUCKET).remove(t.photos.map(p=>p.path).filter(Boolean)); } catch(err){} } current.data.tests.splice(idx,1); await renderTests(); markDirty(); if (current.id) saveCurrent(true); return; }
   const delPhoto = e.target.closest('[data-del-photo]');
-  if (delPhoto){
-    const tIdx = parseInt(delPhoto.dataset.testIdx,10);
-    const pIdx = parseInt(delPhoto.dataset.delPhoto,10);
-    if (!confirm('删除这张照片？')) return;
-    pushUndo('删除照片');
-    const t = current.data.tests[tIdx];
-    if (t && t.photos && t.photos[pIdx]){
-      if (isAdmin) { try { await sb.storage.from(BUCKET).remove([t.photos[pIdx].path]); } catch(err){} }
-      t.photos.splice(pIdx,1);
-      t.updatedAt = new Date().toISOString();
-      await renderTests();
-      markDirty();
-      if (current.id) saveCurrent(true);
-    }
-    return;
-  }
+  if (delPhoto){ const tIdx = parseInt(delPhoto.dataset.testIdx,10); const pIdx = parseInt(delPhoto.dataset.delPhoto,10); if (!confirm('删除这张照片？')) return; pushUndo('删除照片'); const t = current.data.tests[tIdx]; if (t && t.photos && t.photos[pIdx]){ if (isAdmin) { try { await sb.storage.from(BUCKET).remove([t.photos[pIdx].path]); } catch(err){} } t.photos.splice(pIdx,1); t.updatedAt = new Date().toISOString(); await renderTests(); markDirty(); if (current.id) saveCurrent(true); } return; }
   const thumb = e.target.closest('.thumb[data-photo-idx]');
-  if (thumb && !e.target.closest('.thumb-del')){
-    const tIdx = parseInt(thumb.dataset.testIdx,10);
-    const pIdx = parseInt(thumb.dataset.photoIdx,10);
-    const t = current.data.tests[tIdx];
-    if (t) openLightbox(t.photos, pIdx);
-    return;
-  }
+  if (thumb && !e.target.closest('.thumb-del')){ const tIdx = parseInt(thumb.dataset.testIdx,10); const pIdx = parseInt(thumb.dataset.photoIdx,10); const t = current.data.tests[tIdx]; if (t) openLightbox(t.photos, pIdx); return; }
   const addPhoto = e.target.closest('[data-add-photo]');
   if (addPhoto){
     const tIdx = parseInt(addPhoto.dataset.addPhoto,10);
-    const inp = document.createElement('input');
-    inp.type='file'; inp.accept='image/*'; inp.multiple=true;
+    const inp = document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.multiple=true;
     inp.onchange = async ()=>{
-      const files = Array.from(inp.files||[]);
-      if (!files.length) return;
-      pushUndo('添加照片');
-      uploading = true;
-      const t = current.data.tests[tIdx];
-      for (const f of files){
-        const path = await uploadFile(f, 'tests');
-        if (path){
-          t.photos.push({ path, name: f.name, at: new Date().toISOString() });
-          t.updatedAt = new Date().toISOString();
-        }
-      }
-      uploading = false;
-      await renderTests();
-      markDirty();
-      if (current.id) saveCurrent(true);
+      const files = Array.from(inp.files||[]); if (!files.length) return;
+      pushUndo('添加照片'); uploading = true; const t = current.data.tests[tIdx];
+      for (const f of files){ const path = await uploadFile(f, 'tests'); if (path){ t.photos.push({ path, name: f.name, at: new Date().toISOString() }); t.updatedAt = new Date().toISOString(); } }
+      uploading = false; await renderTests(); markDirty(); if (current.id) saveCurrent(true);
     };
     inp.click();
   }
 });
-
-/* ============================================================
-   ⑩ Lightbox & 详情渲染
-   ============================================================ */
 async function openLightbox(images, idx){
-  if (!images || !images[idx]) return;
-  lightboxImages = images; lightboxIdx = idx;
-  const u = await getSignedUrl(images[idx].path);
-  $('#lbImg').src = u;
-  $('#lbCaption').textContent = images[idx].name || '';
-  $('#lbDownload').href = u;
-  $('#lbDownload').download = images[idx].name || 'file';
-  $('#lightbox').hidden = false;
+  if (!images || !images[idx]) return; lightboxImages = images; lightboxIdx = idx;
+  const u = await getSignedUrl(images[idx].path); $('#lbImg').src = u; $('#lbCaption').textContent = images[idx].name || ''; $('#lbDownload').href = u; $('#lbDownload').download = images[idx].name || 'file'; $('#lightbox').hidden = false;
 }
 $('#lbClose').addEventListener('click', ()=>{ $('#lightbox').hidden = true; });
 $('#lightbox').addEventListener('click', e=>{ if (e.target.id==='lightbox') $('#lightbox').hidden = true; });
 
+/* ============================================================
+   ⑩ 渲染与操作
+   ============================================================ */
 async function renderDetail(){
-  const r = current || emptyRecord();
-  const d = r.data || {};
-  $('#date').value = d.date || todayStr();
-  $('#customer').value = d.customer || '';
-  $('#customNo').value = d.customNo || '';
-  $('#project').value = d.project || '';
-  $('#salesperson').value = d.salesperson || '';
-  $('#experimenter').value = d.experimenter || '';
-  $('#purpose').value = d.purpose || '';
-  $('#conclusion').value = d.conclusion || '';
-  $('#updatedAt').value = r.updated_at ? fmtTime(r.updated_at) : '';
-
-  const html = d.plan_html || '';
-  const hydrated = await hydratePlanImages(html);
-  planEditor.innerHTML = hydrated;
-
-  await renderTests();
-  updateStatusBadge(r.status || 'draft');
-  updateSharedToggle(r);
-  updateButtons(r);
-
-  undoStack.length = 0; redoStack.length = 0; updateUndoRedoButtons();
-  dirty = false; $('#statusMsg').textContent = '';
+  const r = current || emptyRecord(); const d = r.data || {};
+  $('#date').value = d.date || todayStr(); $('#customer').value = d.customer || ''; $('#customNo').value = d.customNo || ''; $('#project').value = d.project || ''; $('#salesperson').value = d.salesperson || ''; $('#experimenter').value = d.experimenter || ''; $('#purpose').value = d.purpose || ''; $('#conclusion').value = d.conclusion || ''; $('#updatedAt').value = r.updated_at ? fmtTime(r.updated_at) : '';
+  const html = d.plan_html || ''; const hydrated = await hydratePlanImages(html); planEditor.innerHTML = hydrated;
+  await renderTests(); updateStatusBadge(r.status || 'draft'); updateSharedToggle(r); updateButtons(r);
+  undoStack.length = 0; redoStack.length = 0; updateUndoRedoButtons(); dirty = false; $('#statusMsg').textContent = '';
 }
-function updateStatusBadge(status){
-  const b = $('#statusBadge');
-  b.className = 'badge ' + (STATUS_CLASS[status] || 'draft');
-  b.textContent = STATUS_LABEL[status] || '草稿';
-}
-function updateSharedToggle(r){
-  const wrap = $('#sharedToggleWrap');
-  if (!isAdmin || !r || !r.id) { wrap.style.display = 'none'; return; }
-  wrap.style.display = '';
-  $('#isSharedToggle').checked = r.is_shared !== false;
-}
+function updateStatusBadge(status){ const b = $('#statusBadge'); b.className = 'badge ' + (STATUS_CLASS[status] || 'draft'); b.textContent = STATUS_LABEL[status] || '草稿'; }
+function updateSharedToggle(r){ const wrap = $('#sharedToggleWrap'); if (!isAdmin || !r || !r.id) { wrap.style.display = 'none'; return; } wrap.style.display = ''; $('#isSharedToggle').checked = r.is_shared !== false; }
 function updateButtons(r){
-  const st = r ? r.status : null;
-  const hasId = !!(r && r.id);
-  const canEdit = isAdmin || (r && r.created_by_uid === (currentUser && currentUser.id));
-
+  const st = r ? r.status : null; const hasId = !!(r && r.id); const canEdit = isAdmin || (r && r.created_by_uid === (currentUser && currentUser.id));
   $('#btnSubmit').style.display = (hasId && st !== 'submitted' && st !== 'confirmed' && canEdit) ? '' : 'none';
   $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
   $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
 }
+$('#isSharedToggle').addEventListener('change', async e=>{ if (!isAdmin || !current || !current.id) return; const val = e.target.checked; try { const { error } = await sb.from('records').update({ is_shared: val }).eq('id', current.id); if (error) throw error; current.is_shared = val; toast(val ? '✓ 已共享给实验员' : '✓ 已取消共享'); await loadRecords(); } catch(err) { e.target.checked = !val; alert('切换失败：' + err.message); } });
 
-$('#isSharedToggle').addEventListener('change', async e=>{
-  if (!isAdmin || !current || !current.id) return;
-  const val = e.target.checked;
-  try {
-    const { error } = await sb.from('records').update({ is_shared: val }).eq('id', current.id);
-    if (error) throw error;
-    current.is_shared = val;
-    toast(val ? '✓ 已共享给实验员' : '✓ 已取消共享');
-    await loadRecords();
-  } catch(err) { e.target.checked = !val; alert('切换失败：' + err.message); }
-});
-
-/* ============================================================
-   ⑪ 撤销/恢复/保存/选择
-   ============================================================ */
-function takeSnapshot(){
-  return JSON.parse(JSON.stringify({
-    customer: $('#customer').value, customNo: $('#customNo').value,
-    project: $('#project').value, salesperson: $('#salesperson').value,
-    experimenter: $('#experimenter').value, purpose: $('#purpose').value,
-    date: $('#date').value, plan_html: $('#planEditor').innerHTML,
-    tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value
-  }));
-}
+function takeSnapshot(){ return JSON.parse(JSON.stringify({ customer: $('#customer').value, customNo: $('#customNo').value, project: $('#project').value, salesperson: $('#salesperson').value, experimenter: $('#experimenter').value, purpose: $('#purpose').value, date: $('#date').value, plan_html: $('#planEditor').innerHTML, tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value })); }
 async function applySnapshot(s){
-  $('#customer').value = s.customer || '';
-  $('#customNo').value = s.customNo || '';
-  $('#project').value = s.project || '';
-  $('#salesperson').value = s.salesperson || '';
-  $('#experimenter').value = s.experimenter || '';
-  $('#purpose').value = s.purpose || '';
-  $('#date').value = s.date || todayStr();
-  planEditor.innerHTML = s.plan_html || '';
-  if (current) current.data.tests = JSON.parse(JSON.stringify(s.tests||[]));
-  await renderTests();
-  $('#conclusion').value = s.conclusion || '';
+  $('#customer').value = s.customer || ''; $('#customNo').value = s.customNo || ''; $('#project').value = s.project || ''; $('#salesperson').value = s.salesperson || ''; $('#experimenter').value = s.experimenter || ''; $('#purpose').value = s.purpose || ''; $('#date').value = s.date || todayStr(); planEditor.innerHTML = s.plan_html || '';
+  if (current) current.data.tests = JSON.parse(JSON.stringify(s.tests||[])); await renderTests(); $('#conclusion').value = s.conclusion || '';
 }
-function pushUndo(action){
-  if (!current) return;
-  undoStack.push({ action, snap: takeSnapshot() });
-  while (undoStack.length > HISTORY_LIMIT) undoStack.shift();
-  redoStack.length = 0;
-  updateUndoRedoButtons();
-}
-function updateUndoRedoButtons(){
-  const u = $('#btnUndo'), r = $('#btnRedo');
-  if (u){ u.disabled = !undoStack.length; u.textContent = undoStack.length ? `↶ 撤销(${undoStack.length})` : '↶ 撤销'; }
-  if (r){ r.disabled = !redoStack.length; r.textContent = redoStack.length ? `↷ 恢复(${redoStack.length})` : '↷ 恢复'; }
-}
-async function doUndo(){
-  if (!undoStack.length) { toast('没有可撤销的操作'); return; }
-  const last = undoStack.pop();
-  redoStack.push({ action: last.action, snap: takeSnapshot() });
-  while (redoStack.length > HISTORY_LIMIT) redoStack.shift();
-  await applySnapshot(last.snap);
-  markDirty(); updateUndoRedoButtons(); toast(`↶ 已撤销：${last.action}`);
-  if (current && current.id) await saveCurrent(true);
-}
-async function doRedo(){
-  if (!redoStack.length) { toast('没有可恢复的操作'); return; }
-  const next = redoStack.pop();
-  undoStack.push({ action: next.action, snap: takeSnapshot() });
-  while (undoStack.length > HISTORY_LIMIT) undoStack.shift();
-  await applySnapshot(next.snap);
-  markDirty(); updateUndoRedoButtons(); toast(`↷ 已恢复：${next.action}`);
-  if (current && current.id) await saveCurrent(true);
-}
-$('#btnUndo').addEventListener('click', doUndo);
-$('#btnRedo').addEventListener('click', doRedo);
+function pushUndo(action){ if (!current) return; undoStack.push({ action, snap: takeSnapshot() }); while (undoStack.length > HISTORY_LIMIT) undoStack.shift(); redoStack.length = 0; updateUndoRedoButtons(); }
+function updateUndoRedoButtons(){ const u = $('#btnUndo'), r = $('#btnRedo'); if (u){ u.disabled = !undoStack.length; u.textContent = undoStack.length ? `↶ 撤销(${undoStack.length})` : '↶ 撤销'; } if (r){ r.disabled = !redoStack.length; r.textContent = redoStack.length ? `↷ 恢复(${redoStack.length})` : '↷ 恢复'; } }
+async function doUndo(){ if (!undoStack.length) { toast('没有可撤销的操作'); return; } const last = undoStack.pop(); redoStack.push({ action: last.action, snap: takeSnapshot() }); while (redoStack.length > HISTORY_LIMIT) redoStack.shift(); await applySnapshot(last.snap); markDirty(); updateUndoRedoButtons(); toast(`↶ 已撤销：${last.action}`); if (current && current.id) await saveCurrent(true); }
+async function doRedo(){ if (!redoStack.length) { toast('没有可恢复的操作'); return; } const next = redoStack.pop(); undoStack.push({ action: next.action, snap: takeSnapshot() }); while (undoStack.length > HISTORY_LIMIT) undoStack.shift(); await applySnapshot(next.snap); markDirty(); updateUndoRedoButtons(); toast(`↷ 已恢复：${next.action}`); if (current && current.id) await saveCurrent(true); }
+$('#btnUndo').addEventListener('click', doUndo); $('#btnRedo').addEventListener('click', doRedo);
 
-function collectData(){
-  return {
-    customer: $('#customer').value.trim(),
-    customNo: $('#customNo').value.trim(),
-    project: $('#project').value.trim(),
-    salesperson: $('#salesperson').value.trim(),
-    experimenter: $('#experimenter').value.trim(),
-    date: $('#date').value,
-    purpose: $('#purpose').value.trim(),
-    plan_html: (planEditor.innerHTML || '').trim(),
-    tests: (current && current.data.tests) || [],
-    conclusion: $('#conclusion').value.trim()
-  };
-}
+function collectData(){ return { customer: $('#customer').value.trim(), customNo: $('#customNo').value.trim(), project: $('#project').value.trim(), salesperson: $('#salesperson').value.trim(), experimenter: $('#experimenter').value.trim(), date: $('#date').value, purpose: $('#purpose').value.trim(), plan_html: (planEditor.innerHTML || '').trim(), tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value.trim() }; }
 async function saveCurrent(silent){
   if (!sb) { if(!silent) toast('Supabase 未配置'); return; }
   if (!currentUser) { if(!silent) toast('请先登录'); return; }
   if (uploading) { if(!silent) toast('图片还在上传，请稍候'); return; }
   const data = collectData();
-  if (!data.customer && !data.project && !data.purpose) {
-    if(!silent) alert('请至少填写「客户」「项目」或「试验目的」中的一项。');
-    return;
-  }
+  if (!data.customer && !data.project && !data.purpose) { if(!silent) alert('请至少填写「客户」「项目」或「试验目的」中的一项。'); return; }
   $('#btnSave').disabled = true;
   try {
-    if (current && current.id){
-      const { data: rows, error } = await sb.from('records').update({
-        data, updated_by: operatorName(), updated_at: new Date().toISOString()
-      }).eq('id', current.id).select();
-      if (error) throw error;
-      if (rows && rows[0]) { current.updated_at = rows[0].updated_at; current.updated_by = rows[0].updated_by; }
-    } else {
-      const { data: ins, error } = await sb.from('records').insert({
-        status: 'draft', data, is_shared: true,
-        created_by: operatorName(), created_by_uid: currentUser.id,
-        updated_by: operatorName()
-      }).select().single();
-      if (error) throw error;
-      current = ins;
-    }
-    dirty = false; $('#statusMsg').textContent = '';
-    $('#updatedAt').value = current.updated_at ? fmtTime(current.updated_at) : '';
-    updateStatusBadge(current.status); updateButtons(current);
-    await loadRecords();
-    if (!silent) toast('✓ 已保存');
-  } catch(err) {
-    console.error(err);
-    if (!silent) alert('保存失败：' + err.message);
-  } finally {
-    $('#btnSave').disabled = false;
-  }
+    if (current && current.id){ const { data: rows, error } = await sb.from('records').update({ data, updated_by: operatorName(), updated_at: new Date().toISOString() }).eq('id', current.id).select(); if (error) throw error; if (rows && rows[0]) { current.updated_at = rows[0].updated_at; current.updated_by = rows[0].updated_by; } }
+    else { const { data: ins, error } = await sb.from('records').insert({ status: 'draft', data, is_shared: true, created_by: operatorName(), created_by_uid: currentUser.id, updated_by: operatorName() }).select().single(); if (error) throw error; current = ins; }
+    dirty = false; $('#statusMsg').textContent = ''; $('#updatedAt').value = current.updated_at ? fmtTime(current.updated_at) : ''; updateStatusBadge(current.status); updateButtons(current); await loadRecords(); if (!silent) toast('✓ 已保存');
+  } catch(err) { if (!silent) alert('保存失败：' + err.message); } finally { $('#btnSave').disabled = false; }
 }
-
 async function setStatus(newStatus){
   if (!current || !current.id) { toast('请先保存记录'); return; }
   try {
     const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
-    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select();
-    if (error) throw error;
+    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); if (error) throw error;
     if (rows && rows[0]) { current.status = rows[0].status; current.updated_at = rows[0].updated_at; }
-    updateStatusBadge(newStatus); updateButtons(current);
-    await loadRecords();
-    toast(newStatus==='submitted'?'✓ 已提交':'✓ 已确认');
+    updateStatusBadge(newStatus); updateButtons(current); await loadRecords(); toast(newStatus==='submitted'?'✓ 已提交':'✓ 已确认');
   } catch(err) { alert('操作失败：' + err.message); }
 }
-
 async function newRecord(){
   if (dirty && !confirm('当前有未保存的修改，确定新建？')) return;
-  current = emptyRecord();
-  await renderDetail();
-  // 新建时自动生成编号
-  $('#customNo').value = generateNo($('#date').value);
-  $('#customer').focus();
-  renderList();
-  closeSidebar();
+  current = emptyRecord(); await renderDetail(); $('#customNo').value = generateNo($('#date').value); $('#customer').focus(); renderList(); closeSidebar();
 }
 async function selectRecord(id){
   if (dirty && !confirm('当前有未保存的修改，确定切换？')) return;
-  const r = records.find(x=>x.id===id);
-  if (!r) return;
-  current = {
-    id: r.id, status: r.status, is_shared: r.is_shared, data: r.data,
-    created_by: r.created_by, created_by_uid: r.created_by_uid,
-    updated_by: r.updated_by, updated_at: r.updated_at
-  };
-  await renderDetail();
-  renderList();
-  closeSidebar();
+  const r = records.find(x=>x.id===id); if (!r) return;
+  current = { id: r.id, status: r.status, is_shared: r.is_shared, data: r.data, created_by: r.created_by, created_by_uid: r.created_by_uid, updated_by: r.updated_by, updated_at: r.updated_at };
+  await renderDetail(); renderList(); closeSidebar();
 }
 async function deleteRecord(){
-  if (!current || !current.id) return;
-  if (!isAdmin) { toast('只有主管可以删除'); return; }
-  const name = [current.data.customer, current.data.project].filter(Boolean).join(' · ');
-  if (!confirm(`确定删除记录「${name}」？此操作不可恢复。`)) return;
+  if (!current || !current.id) return; if (!isAdmin) { toast('只有主管可以删除'); return; }
+  const name = [current.data.customer, current.data.project].filter(Boolean).join(' · '); if (!confirm(`确定删除记录「${name}」？此操作不可恢复。`)) return;
   try {
-    const paths = [];
-    if (current.data.plan_html){
-      const tmp = document.createElement('div');
-      tmp.innerHTML = current.data.plan_html;
-      tmp.querySelectorAll('img').forEach(img=>{
-        const p = img.getAttribute('data-path');
-        if (p) paths.push(p);
-      });
-    }
+    const paths = []; if (current.data.plan_html){ const tmp = document.createElement('div'); tmp.innerHTML = current.data.plan_html; tmp.querySelectorAll('img').forEach(img=>{ const p = img.getAttribute('data-path'); if (p) paths.push(p); }); }
     (current.data.tests||[]).forEach(t=>(t.photos||[]).forEach(p=>p.path&&paths.push(p.path)));
     if (paths.length) { try { await sb.storage.from(BUCKET).remove(paths); } catch(e){} }
-    await sb.from('records').delete().eq('id', current.id);
-    current = emptyRecord();
-    await loadRecords();
-    await renderDetail();
-    renderList();
-    toast('已删除');
+    await sb.from('records').delete().eq('id', current.id); current = emptyRecord(); await loadRecords(); await renderDetail(); renderList(); toast('已删除');
   } catch(err) { alert('删除失败：' + err.message); }
 }
-
-/* 监听日期变化，如果是新记录，则重新生成编号 */
-$('#date').addEventListener('change', (e) => {
-  if (current && !current.id) {
-    $('#customNo').value = generateNo(e.target.value);
-  }
-});
+$('#date').addEventListener('change', (e) => { if (current && !current.id) { $('#customNo').value = generateNo(e.target.value); } });
 
 /* ============================================================
-   ⑫ 加载列表与导出
+   ⑪ 加载列表与批量导出 PDF
    ============================================================ */
 async function loadRecords(){
   if (!sb) { setNet(false, '未配置'); return; }
   try {
     const { data, error } = await sb.from('records').select('*').order('updated_at', { ascending: false });
-    if (error) throw error;
-    records = data || [];
-    setNet(true);
-    refreshFilterOptions();
-    renderList();
-    renderTableBody();
-  } catch(err) {
-    setNet(false, '连接失败'); console.error(err);
-  }
+    if (error) throw error; records = data || []; setNet(true); refreshFilterOptions(); renderList(); renderTableBody();
+  } catch(err) { setNet(false, '连接失败'); console.error(err); }
 }
 function refreshFilterOptions(){
-  {
-    const el = $('#filterCustomer'); const prev = el.value;
-    const vals = Array.from(new Set(records.map(r=>r.data&&r.data.customer).filter(Boolean))).sort();
-    el.innerHTML = '<option value="">全部客户</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join('');
-  }
-  {
-    const el = $('#filterProject'); const prev = el.value;
-    const vals = Array.from(new Set(records.map(r=>r.data&&r.data.project).filter(Boolean))).sort();
-    el.innerHTML = '<option value="">全部项目</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join('');
-  }
-  {
-    const el = $('#filterSalesperson'); const prev = el.value;
-    const vals = Array.from(new Set(records.map(r=>r.data&&r.data.salesperson).filter(Boolean))).sort();
-    el.innerHTML = '<option value="">全部业务员</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join('');
-  }
-  {
-    const el = $('#filterExperimenter'); const prev = el.value;
-    const vals = Array.from(new Set(records.map(r=>r.data&&r.data.experimenter).filter(Boolean))).sort();
-    el.innerHTML = '<option value="">全部实验员</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join('');
-  }
+  { const el = $('#filterCustomer'); const prev = el.value; const vals = Array.from(new Set(records.map(r=>r.data&&r.data.customer).filter(Boolean))).sort(); el.innerHTML = '<option value="">全部客户</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join(''); }
+  { const el = $('#filterProject'); const prev = el.value; const vals = Array.from(new Set(records.map(r=>r.data&&r.data.project).filter(Boolean))).sort(); el.innerHTML = '<option value="">全部项目</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join(''); }
+  { const el = $('#filterSalesperson'); const prev = el.value; const vals = Array.from(new Set(records.map(r=>r.data&&r.data.salesperson).filter(Boolean))).sort(); el.innerHTML = '<option value="">全部业务员</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join(''); }
+  { const el = $('#filterExperimenter'); const prev = el.value; const vals = Array.from(new Set(records.map(r=>r.data&&r.data.experimenter).filter(Boolean))).sort(); el.innerHTML = '<option value="">全部实验员</option>' + vals.map(v=>`<option${v===prev?' selected':''}>${esc(v)}</option>`).join(''); }
 }
 function applyFilters(){
-  const q = $('#search').value.trim().toLowerCase();
-  const cust = $('#filterCustomer').value, proj = $('#filterProject').value;
-  const sales = $('#filterSalesperson').value, exp = $('#filterExperimenter').value;
-  const from = $('#filterDateFrom').value, to = $('#filterDateTo').value;
+  const q = $('#search').value.trim().toLowerCase(); const cust = $('#filterCustomer').value, proj = $('#filterProject').value;
+  const sales = $('#filterSalesperson').value, exp = $('#filterExperimenter').value; const from = $('#filterDateFrom').value, to = $('#filterDateTo').value;
   return records.filter(r=>{
     const d = r.data || {};
-    if (cust && d.customer!==cust) return false;
-    if (proj && d.project!==proj) return false;
-    if (sales && d.salesperson!==sales) return false;
-    if (exp && d.experimenter!==exp) return false;
-    if (from && (d.date||'')<from) return false;
-    if (to && (d.date||'')>to) return false;
-    if (q){
-      const hay = [d.customer,d.customNo,d.project,d.salesperson,d.experimenter,
-        d.purpose,d.conclusion,d.date,r.updated_by,
-        ...(d.tests||[]).map(t=>t.name+' '+(t.notes||''))].filter(Boolean).join(' ').toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
+    if (cust && d.customer!==cust) return false; if (proj && d.project!==proj) return false; if (sales && d.salesperson!==sales) return false; if (exp && d.experimenter!==exp) return false;
+    if (from && (d.date||'')<from) return false; if (to && (d.date||'')>to) return false;
+    if (q){ const hay = [d.customer,d.customNo,d.project,d.salesperson,d.experimenter,d.purpose,d.conclusion,d.date,r.updated_by,...(d.tests||[]).map(t=>t.name+' '+(t.notes||''))].filter(Boolean).join(' ').toLowerCase(); if (!hay.includes(q)) return false; }
     return true;
   });
 }
@@ -1538,170 +1015,186 @@ function renderList(){
   const arr = applyFilters().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
   if (!arr.length) { $('#recordList').innerHTML = '<div class="empty">没有匹配的记录</div>'; return; }
   $('#recordList').innerHTML = arr.map(r=>{
-    const d = r.data || {};
-    const title = [d.customer, d.project].filter(Boolean).join(' · ') || '(未命名)';
-    const lock = (r.is_shared===false) ? '<span class="card-lock">🔒私有</span>' : '';
+    const d = r.data || {}; const title = [d.customer, d.project].filter(Boolean).join(' · ') || '(未命名)'; const lock = (r.is_shared===false) ? '<span class="card-lock">🔒私有</span>' : '';
     return `<div class="card${current && current.id===r.id?' active':''}" data-id="${esc(r.id)}">
-      <div class="card-top">
-        <span class="card-title">${esc(title)}${lock}</span>
-        <span class="badge ${STATUS_CLASS[r.status]||'draft'}">${STATUS_LABEL[r.status]||'草稿'}</span>
-      </div>
-      <div class="card-sub">
-        ${d.customNo?`<span>编号：${esc(d.customNo)}</span>`:''}
-        ${d.salesperson?`<span>业务：${esc(d.salesperson)}</span>`:''}
-        ${d.experimenter?`<span>实验：${esc(d.experimenter)}</span>`:''}
-      </div>
+      <div class="card-top"><span class="card-title">${esc(title)}${lock}</span><span class="badge ${STATUS_CLASS[r.status]||'draft'}">${STATUS_LABEL[r.status]||'草稿'}</span></div>
+      <div class="card-sub">${d.customNo?`<span>编号：${esc(d.customNo)}</span>`:''}${d.salesperson?`<span>业务：${esc(d.salesperson)}</span>`:''}${d.experimenter?`<span>实验：${esc(d.experimenter)}</span>`:''}</div>
       ${d.purpose?`<div class="card-purpose">目的：${esc(d.purpose)}</div>`:''}
       <div class="card-meta">${esc(d.date||'')} · ${esc(r.updated_by||'')} 更新于 ${esc(fmtTime(r.updated_at))}</div>
     </div>`;
   }).join('');
 }
 function renderTableBody(){
-  const arr = applyFilters().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
-  const tb = $('#tableBody');
+  const arr = applyFilters().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at)); const tb = $('#tableBody');
   if (!arr.length) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#9aa2b4;padding:30px">没有匹配的记录</td></tr>'; return; }
-  tb.innerHTML = arr.map(r=>{
-    const d = r.data || {};
-    return `<tr data-id="${esc(r.id)}">
-      <td class="col-customer">${esc(d.customer||'—')}</td>
-      <td>${esc(d.project||'—')}</td>
-      <td>${esc(d.salesperson||'—')}</td>
-      <td>${esc(d.experimenter||'—')}</td>
-      <td>${esc(d.date||'—')}</td>
-      <td class="col-purpose" title="${esc(d.purpose||'')}">${esc(d.purpose||'—')}</td>
-      <td><span class="badge ${STATUS_CLASS[r.status]||'draft'}">${STATUS_LABEL[r.status]||'草稿'}</span></td>
-      <td style="color:#8b93a7;font-size:11.5px">${esc(fmtTime(r.updated_at))}</td>
-    </tr>`;
-  }).join('');
+  tb.innerHTML = arr.map(r=>{ const d = r.data || {}; return `<tr data-id="${esc(r.id)}"><td class="col-customer">${esc(d.customer||'—')}</td><td>${esc(d.project||'—')}</td><td>${esc(d.salesperson||'—')}</td><td>${esc(d.experimenter||'—')}</td><td>${esc(d.date||'—')}</td><td class="col-purpose" title="${esc(d.purpose||'')}">${esc(d.purpose||'—')}</td><td><span class="badge ${STATUS_CLASS[r.status]||'draft'}">${STATUS_LABEL[r.status]||'草稿'}</span></td><td style="color:#8b93a7;font-size:11.5px">${esc(fmtTime(r.updated_at))}</td></tr>`; }).join('');
 }
-$('#tableBody').addEventListener('click', e=>{
-  const tr = e.target.closest('tr'); if (!tr) return;
-  const id = tr.dataset.id; if (!id) return;
-  $('#tableView').hidden = true;
-  selectRecord(id);
-});
+$('#tableBody').addEventListener('click', e=>{ const tr = e.target.closest('tr'); if (!tr) return; const id = tr.dataset.id; if (!id) return; $('#tableView').hidden = true; selectRecord(id); });
 $('#btnTableView').addEventListener('click', ()=>{ renderTableBody(); $('#tableView').hidden = false; });
 $('#btnCloseTable').addEventListener('click', ()=>{ $('#tableView').hidden = true; });
 $('#tableView').addEventListener('click', e=>{ if (e.target.id==='tableView') $('#tableView').hidden = true; });
 
-/* 导出按条件筛选的记录 */
-$('#btnExportCsv').addEventListener('click', ()=>{
+/* 核心：批量导出 PDF */
+$('#btnExportPdf').addEventListener('click', async ()=>{
   const filtered = applyFilters().sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
   if (!filtered.length) { alert('当前筛选条件下暂无记录，无法导出'); return; }
-  const head = ['客户','编号','项目','业务员','实验员','日期','试验目的','状态','共享','试验项数','照片数','结论','最后更新','最后修改人'];
-  const lines = [head];
-  filtered.forEach(r=>{
-    const d = r.data || {};
-    const nTests = (d.tests||[]).length;
-    const nPhotos = (d.tests||[]).reduce((s,t)=>s+(t.photos||[]).length,0);
-    lines.push([d.customer,d.customNo,d.project,d.salesperson,d.experimenter,d.date,d.purpose,
-      STATUS_LABEL[r.status]||r.status, r.is_shared?'是':'否', nTests,nPhotos,d.conclusion,r.updated_at,r.updated_by]);
-  });
-  const csv = '\ufeff' + lines.map(l=>l.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
-  const blob = new Blob([csv],{type:'text/csv;charset=utf-8'});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `条件导出_${todayStr()}.csv`;
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
-  toast(`✓ 已导出 ${filtered.length} 条记录`);
+  
+  // 获取项目名作为文件夹名
+  let folderName = $('#filterProject').value || '实验记录';
+  const zip = new JSZip();
+  const folder = zip.folder(folderName);
+  
+  $('#exportLoading').hidden = false;
+  const progEl = $('#exportProgress');
+  
+  try {
+    for (let i = 0; i < filtered.length; i++) {
+      const r = filtered[i];
+      const d = r.data || {};
+      progEl.textContent = `正在生成 (${i+1}/${filtered.length})：${d.customNo || '无编号'}...`;
+      
+      // 1. 构建临时 HTML
+      const tempDiv = document.createElement('div');
+      tempDiv.style.width = '750px';
+      tempDiv.style.background = '#fff';
+      tempDiv.style.padding = '20px 30px';
+      tempDiv.style.fontFamily = '"Microsoft YaHei", sans-serif';
+      tempDiv.style.color = '#000';
+      tempDiv.style.lineHeight = '1.6';
+      tempDiv.style.fontSize = '13px';
+
+      let planHtml = d.plan_html || '';
+      // 临时替换图片路径为签名URL
+      const tempDoc = document.createElement('div');
+      tempDoc.innerHTML = planHtml;
+      const imgs = tempDoc.querySelectorAll('img');
+      for (let img of imgs) {
+        let path = img.getAttribute('data-path');
+        if (path) {
+          await primeSigned([path]);
+          img.setAttribute('src', urlOf(path));
+        }
+      }
+      planHtml = tempDoc.innerHTML;
+
+      let testsHtml = '';
+      if (d.tests && d.tests.length) {
+        testsHtml = d.tests.map(t => {
+          let thumbs = (t.photos||[]).map(p => {
+            const u = urlOf(p.path);
+            return `<img src="${u}" style="max-width:150px; max-height:150px; object-fit:contain; margin:4px; border:1px solid #eee;">`;
+          }).join('');
+          return `<div style="margin-bottom:10px; border-bottom:1px dashed #ccc; padding-bottom:10px;">
+            <div style="font-weight:bold; margin-bottom:4px;">[${TEST_STATUS[t.status]||'待测'}] ${esc(t.name||'未命名测试项')}</div>
+            <div style="font-size:12px; color:#555; white-space:pre-wrap; margin-bottom:6px;">${esc(t.notes||'')}</div>
+            <div style="display:flex; flex-wrap:wrap;">${thumbs}</div>
+          </div>`;
+        }).join('');
+      }
+
+      tempDiv.innerHTML = `
+        <h2 style="text-align:center; font-size:20px; margin-bottom:20px; letter-spacing:2px;">实验记录</h2>
+        <div style="display:flex; justify-content:space-between; font-size:13px; border-bottom:2px solid #333; padding-bottom:8px; margin-bottom:12px;">
+          <span>编号：${esc(d.customNo || '—')}</span>
+          <span>日期：${esc(d.date || '—')}</span>
+        </div>
+        <table style="width:100%; font-size:13px; border-collapse:collapse; margin-bottom:15px;">
+          <tr><td style="padding:4px 0; width:60px; color:#555;">客户：</td><td>${esc(d.customer||'—')}</td><td style="padding:4px 0; width:60px; color:#555;">项目：</td><td>${esc(d.project||'—')}</td></tr>
+          <tr><td style="padding:4px 0; color:#555;">业务员：</td><td>${esc(d.salesperson||'—')}</td><td style="padding:4px 0; color:#555;">实验员：</td><td>${esc(d.experimenter||'—')}</td></tr>
+          <tr><td style="padding:4px 0; color:#555;">试验目的：</td><td colspan="3">${esc(d.purpose||'—')}</td></tr>
+        </table>
+        <div style="font-weight:bold; margin:15px 0 8px; border-bottom:1px solid #ccc; padding-bottom:4px;">一、试验方案</div>
+        <div style="margin-bottom:15px;">${planHtml || '<span style="color:#999">（无）</span>'}</div>
+        <div style="font-weight:bold; margin:15px 0 8px; border-bottom:1px solid #ccc; padding-bottom:4px;">二、试验结果</div>
+        <div>${testsHtml || '<span style="color:#999">（无）</span>'}</div>
+        <div style="font-weight:bold; margin:15px 0 8px; border-bottom:1px solid #ccc; padding-bottom:4px;">三、试验结论 / 改善方向</div>
+        <div style="white-space:pre-wrap;">${esc(d.conclusion || '—')}</div>
+      `;
+
+      // 等待图片加载
+      const allImgs = tempDiv.querySelectorAll('img');
+      await Promise.all(Array.from(allImgs).map(img => new Promise(resolve => {
+        if (img.complete) resolve();
+        else { img.onload = resolve; img.onerror = resolve; }
+      })));
+
+      // 生成 PDF
+      const opt = {
+        margin: [10, 10],
+        filename: 'temp.pdf',
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+      };
+      
+      const pdfBlob = await html2pdf().set(opt).from(tempDiv).outputPdf('blob');
+      
+      // 清理文件名中的非法字符
+      let fileName = `${d.customNo || '无编号'}_${d.customer || ''}_${d.project || ''}.pdf`;
+      fileName = fileName.replace(/[\/\\:*?"<>|]/g, '_');
+      folder.file(fileName, pdfBlob);
+    }
+
+    progEl.textContent = '正在打包 ZIP，请稍候…';
+    const content = await zip.generateAsync({ type: 'blob' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = `${folderName}.zip`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+    toast('✓ PDF 导出完成');
+  } catch (err) {
+    console.error(err);
+    alert('导出失败：' + err.message);
+  } finally {
+    $('#exportLoading').hidden = true;
+  }
 });
 
 /* ============================================================
-   ⑬ 事件绑定 & 启动
+   ⑫ 事件绑定 & 启动
    ============================================================ */
-$('#recordList').addEventListener('click', e=>{
-  const card = e.target.closest('.card');
-  if (card) selectRecord(card.dataset.id);
-});
+$('#recordList').addEventListener('click', e=>{ const card = e.target.closest('.card'); if (card) selectRecord(card.dataset.id); });
 $('#search').addEventListener('input', ()=>{ renderList(); renderTableBody(); });
-['#filterCustomer','#filterProject','#filterSalesperson','#filterExperimenter',
- '#filterDateFrom','#filterDateTo'].forEach(sel=>{
-  $(sel).addEventListener('change', ()=>{ renderList(); renderTableBody(); });
-});
+['#filterCustomer','#filterProject','#filterSalesperson','#filterExperimenter','#filterDateFrom','#filterDateTo'].forEach(sel=>{ $(sel).addEventListener('change', ()=>{ renderList(); renderTableBody(); }); });
 $('#btnReload').addEventListener('click', ()=>loadRecords().then(()=>toast('已刷新')));
 $('#btnNew').addEventListener('click', newRecord);
 $('#btnSave').addEventListener('click', ()=>saveCurrent(false));
-$('#btnSubmit').addEventListener('click', ()=>{
-  if (!current || !current.id) {
-    saveCurrent(false).then(()=>{
-      if (current && current.id && confirm('提交后主管能看到这条记录。确定提交？'))
-        setStatus('submitted');
-    });
-    return;
-  }
-  if (!confirm('提交后主管能看到这条记录。确定提交？')) return;
-  setStatus('submitted');
-});
-$('#btnConfirm').addEventListener('click', ()=>{
-  if (!isAdmin) { toast('只有主管可以确认'); return; }
-  if (!confirm('确认后可以继续编辑，只是标记为已完成。确定？')) return;
-  setStatus('confirmed');
-});
+$('#btnSubmit').addEventListener('click', ()=>{ if (!current || !current.id) { saveCurrent(false).then(()=>{ if (current && current.id && confirm('提交后主管能看到这条记录。确定提交？')) setStatus('submitted'); }); return; } if (!confirm('提交后主管能看到这条记录。确定提交？')) return; setStatus('submitted'); });
+$('#btnConfirm').addEventListener('click', ()=>{ if (!isAdmin) { toast('只有主管可以确认'); return; } if (!confirm('确认后可以继续编辑，只是标记为已完成。确定？')) return; setStatus('confirmed'); });
 $('#btnDelete').addEventListener('click', deleteRecord);
 $('#btnPrint').addEventListener('click', ()=>window.print());
 
-$('#form').addEventListener('input', e=>{
-  if (e.target.closest('.no-print')) return;
-  if (e.target.readOnly || e.target.disabled) return;
-  markDirty();
-});
-
+$('#form').addEventListener('input', e=>{ if (e.target.closest('.no-print')) return; if (e.target.readOnly || e.target.disabled) return; markDirty(); });
 document.addEventListener('keydown', e=>{
   const tag = (e.target && e.target.tagName || '').toLowerCase();
   const isEditing = tag==='input' || tag==='textarea' || (e.target && e.target.isContentEditable);
   if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s') { e.preventDefault(); saveCurrent(false); return; }
   if ((e.ctrlKey||e.metaKey) && !isEditing && e.key.toLowerCase()==='z' && !e.shiftKey) { e.preventDefault(); doUndo(); return; }
-  if ((e.ctrlKey||e.metaKey) && (e.key.toLowerCase()==='y' || (e.key.toLowerCase()==='z'&&e.shiftKey))) {
-    if (!isEditing) { e.preventDefault(); doRedo(); return; }
-  }
-  if (e.key==='Escape'){
-    if (!$('#lightbox').hidden) $('#lightbox').hidden = true;
-    if (!$('#tableView').hidden) $('#tableView').hidden = true;
-    closeSidebar();
-  }
+  if ((e.ctrlKey||e.metaKey) && (e.key.toLowerCase()==='y' || (e.key.toLowerCase()==='z'&&e.shiftKey))) { if (!isEditing) { e.preventDefault(); doRedo(); return; } }
+  if (e.key==='Escape'){ if (!$('#lightbox').hidden) $('#lightbox').hidden = true; if (!$('#tableView').hidden) $('#tableView').hidden = true; closeSidebar(); }
 });
 window.addEventListener('beforeunload', e=>{ if (dirty){ e.preventDefault(); e.returnValue=''; } });
 
 function subscribe(){
-  if (!sb) return;
-  if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
-  realtimeCh = sb.channel('lab-records-realtime')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, payload=>{
-      if (payload.eventType==='UPDATE' && payload.new.updated_by
-          && payload.new.updated_by !== operatorName() && payload.new.id===(current&&current.id)){
-        $('#statusMsg').textContent = '⚠ 这条记录刚被他人更新';
-      }
-      loadRecords();
-    })
-    .subscribe(status=>{ if (status==='SUBSCRIBED') setNet(true); });
+  if (!sb) return; if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
+  realtimeCh = sb.channel('lab-records-realtime').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, payload=>{
+    if (payload.eventType==='UPDATE' && payload.new.updated_by && payload.new.updated_by !== operatorName() && payload.new.id===(current&&current.id)){ $('#statusMsg').textContent = '⚠ 这条记录刚被他人更新'; }
+    loadRecords();
+  }).subscribe(status=>{ if (status==='SUBSCRIBED') setNet(true); });
 }
 
 (async function init(){
   if (!isConfigured) {
-    document.body.insertAdjacentHTML('afterbegin',
-      '<div class="banner">⚠ 尚未配置 Supabase。请打开 <code>index.html</code>，修改顶部的 <code>SUPABASE_URL</code> 和 <code>SUPABASE_ANON_KEY</code>，保存后刷新。</div>');
-    document.body.style.paddingTop = '38px';
-    showLogin();
-    return;
+    document.body.insertAdjacentHTML('afterbegin', '<div class="banner">⚠ 尚未配置 Supabase。请打开 <code>index.html</code>，修改顶部的 <code>SUPABASE_URL</code> 和 <code>SUPABASE_ANON_KEY</code>，保存后刷新。</div>');
+    document.body.style.paddingTop = '38px'; showLogin(); return;
   }
-  try {
-    const { data: { session } } = await sb.auth.getSession();
-    await handleSession(session);
-  } catch(e) { console.error(e); showLogin(); }
-
+  try { const { data: { session } } = await sb.auth.getSession(); await handleSession(session); } catch(e) { showLogin(); }
   sb.auth.onAuthStateChange(async (event, session)=>{
-    if (event==='SIGNED_IN' || event==='TOKEN_REFRESHED' || event==='INITIAL_SESSION'){
-      if (session && (!currentUser || currentUser.id !== session.user.id)) {
-        await handleSession(session);
-      }
-    } else if (event==='SIGNED_OUT'){
-      currentUser = null; currentProfile = null; isAdmin = false;
-      records = []; current = null;
-      showLogin();
-    }
+    if (event==='SIGNED_IN' || event==='TOKEN_REFRESHED' || event==='INITIAL_SESSION'){ if (session && (!currentUser || currentUser.id !== session.user.id)) await handleSession(session); }
+    else if (event==='SIGNED_OUT'){ currentUser = null; currentProfile = null; isAdmin = false; records = []; current = null; showLogin(); }
   });
-
   setInterval(()=>{ if (!document.hidden && currentUser) loadRecords(); }, 60000);
 })();
 
