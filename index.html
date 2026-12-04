@@ -597,7 +597,7 @@ async function handleSession(session){
    ============================================================ */
 function renameExt(name, outputType){ const base = String(name || 'image').replace(/\.[^.]+$/, '') || 'image'; return base + (outputType === 'image/png' ? '.png' : '.jpg'); }
 async function compressImage(file, maxSizeBytes){
-  maxSizeBytes = maxSizeBytes || 500 * 1024;
+  maxSizeBytes = maxSizeBytes || 100 * 1024;
   if (!file || !file.type || !file.type.startsWith('image/')) return file;
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
   if (file.size <= maxSizeBytes) return file;
@@ -651,7 +651,7 @@ async function hydratePlanImages(html){
 async function uploadFile(file, folder){
   if (!sb) { toast('Supabase 未配置'); return null; }
   if (!currentUser) { toast('请先登录'); return null; }
-  if (file && file.type && file.type.startsWith('image/')) { try { file = await compressImage(file, 500*1024); } catch(e) {} }
+  if (file && file.type && file.type.startsWith('image/')) { try { file = await compressImage(file, 100*1024); } catch(e) {} }
   const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2,8)}_${safeName(file.name)}`;
   const { error } = await sb.storage.from(BUCKET).upload(path, file, { cacheControl: '31536000', upsert: false, contentType: file.type || undefined });
   if (error) { console.error(error); toast('上传失败：' + error.message); return null; }
