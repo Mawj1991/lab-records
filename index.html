@@ -607,7 +607,7 @@ async function compressImage(file, maxSizeBytes){
       URL.revokeObjectURL(url);
       const origW = img.naturalWidth || img.width; const origH = img.naturalHeight || img.height;
       if (!origW || !origH) { resolve(file); return; }
-      const MAX_DIM = 1920; let startW = origW, startH = origH;
+      const MAX_DIM = 1280; let startW = origW, startH = origH;
       if (origW > MAX_DIM || origH > MAX_DIM) { const ratio = Math.min(MAX_DIM/origW, MAX_DIM/origH); startW = Math.round(origW*ratio); startH = Math.round(origH*ratio); }
       const isPng = file.type === 'image/png'; const outputType = isPng ? 'image/png' : 'image/jpeg';
       const draw = (w,h)=>{ const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d'); if (!isPng) { ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h); } ctx.drawImage(img,0,0,w,h); return c; };
