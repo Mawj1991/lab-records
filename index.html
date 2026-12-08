@@ -560,16 +560,16 @@ async function handleSession(session){
   $('#userRole').textContent = isAdmin ? '主管' : '实验员';
   $('#userRole').className = 'role-tag' + (isAdmin ? ' admin' : '');
   
-    if (isAdmin) {
+       if (isAdmin) {
     $('#btnPrintAll').style.display = '';
     $('#btnExportCsv').style.display = '';
     $('#shareWrap').style.display = 'block';
-    $('#customNo').parentElement.style.display = 'flex'; // 主管显示编号
+    $('#customNo').parentElement.style.display = 'flex'; 
   } else {
     $('#btnPrintAll').style.display = 'none';
     $('#btnExportCsv').style.display = 'none';
     $('#shareWrap').style.display = 'none';
-    $('#customNo').parentElement.style.display = 'none'; // 实验员隐藏编号
+    $('#customNo').parentElement.style.display = 'none'; // 隐藏表单上的编号输入框
   }
 
   showApp();
@@ -1045,8 +1045,15 @@ function applyFilters(){
 function renderList(){
   const arr = applyFilters();
   if (!arr.length) { $('#recordList').innerHTML = '<div class="empty">没有匹配的记录</div>'; return; }
+  
   $('#recordList').innerHTML = arr.map(r=>{
-    const title = isAdmin ? (d.customNo || '(未生成编号)') : (d.project || '(未命名项目)');
+    const d = r.data || {}; 
+    // 安全写法：如果是主管且编号存在，就显示编号；如果是实验员，就显示项目名
+    let title = d.customNo || '(未生成编号)';
+    if (!isAdmin) {
+      title = d.project || '(未命名项目)';
+    }
+    
     return `<div class="card${current && current.id===r.id?' active':''}" data-id="${esc(r.id)}">
       <div class="card-top"><span class="card-title">${esc(title)}</span><span class="badge ${STATUS_CLASS[r.status]||'draft'}">${STATUS_LABEL[r.status]||'草稿'}</span></div>
       <div class="card-sub">${d.customer?`<span>客户：${esc(d.customer)}</span>`:''}${d.project?`<span>项目：${esc(d.project)}</span>`:''}</div>
