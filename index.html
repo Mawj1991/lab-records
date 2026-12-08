@@ -1186,11 +1186,24 @@ document.addEventListener('keydown', e=>{
 window.addEventListener('beforeunload', e=>{ if (dirty){ e.preventDefault(); e.returnValue=''; } });
 
 function subscribe(){
-  if (!sb) return; if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
+  if (!sb) return; 
+  if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
+  
   realtimeCh = sb.channel('lab-records-realtime').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, payload=>{
-    if (payload.eventType==='UPDATE' && payload.new.updated_by && payload.new.updated_by !== operatorName() && payload.new.id===(current&&current.id)){ $('#statusMsg').textContent = '⚠ 这条记录刚被他人更新'; }
+    // 如果是别人更新了记录，并且正好是你当前正在看的那条
+    if (payload.eventType === 'UPDATE' && payload.new.id === (current && current.id)) {
+      if (payload.new.updated_by !== operatorName()) {
+        $('#statusMsg').textContent = '⚠ 这条记录刚被他人更新';
+      }
+      // 强制刷新当前详情页，让主管立刻看到“主管确认”按钮
+      current.status = payload.new.status;
+      current.updated_at = payload.new.updated_at;
+      renderDetail(); 
+    }
     loadRecords();
-  }).subscribe(status=>{ if (status==='SUBSCRIBED') setNet(true); });
+  }).subscribe(status=>{ 
+    if (status==='SUBSCRIBED') setNet(true); 
+  });
 }
 
 (async function init(){
@@ -1207,6 +1220,25 @@ function subscribe(){
 })();
 
 })();
+  // 强制重写状态更新逻辑
+window.setStatus = async function(newStatus) {
+  if (!current || !current.id) { toast('请先保存记录'); return; }
+  try {
+    const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
+    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); 
+    if (error) throw error;
+    if (rows && rows[0]) { 
+      current.status = rows[0].status; 
+      current.updated_at = rows[0].updated_at; 
+    }
+    updateStatusBadge(current.status); 
+    updateButtons(current); 
+    await loadRecords(); 
+    toast(newStatus === 'submitted' ? '✓ 提交成功，等待主管确认' : '✓ 已确认，记录已锁定');
+  } catch(err) { 
+    alert('操作失败：' + err.message); 
+  }
+};
 </script>
 </body>
 </html>
