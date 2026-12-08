@@ -851,20 +851,16 @@ async function setStatus(newStatus){
   if (!current || !current.id) { toast('请先保存记录'); return; }
   try {
     const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
-    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); 
+    // 去掉 select()，直接 update
+    const { error } = await sb.from('records').update(patch).eq('id', current.id); 
     if (error) throw error;
     
-    // 立刻同步本地状态，不用等刷新
-    if (rows && rows[0]) { 
-      current.status = rows[0].status; 
-      current.updated_at = rows[0].updated_at; 
-    }
+    // 【关键】不管数据库返回什么，强行更新本地的状态和按钮
+    current.status = newStatus;
+    current.updated_at = new Date().toISOString();
     
-    // 立刻更新页面上的状态标签和按钮
     updateStatusBadge(current.status); 
     updateButtons(current); 
-    
-    // 更新左侧列表
     await loadRecords(); 
     
     toast(newStatus === 'submitted' ? '✓ 提交成功，等待主管确认' : '✓ 已确认，记录已锁定');
@@ -987,9 +983,22 @@ async function newRecord(){
 }
 async function selectRecord(id){
   if (dirty && !confirm('当前有未保存的修改，确定切换？')) return;
-  const r = records.find(x=>x.id===id); if (!r) return;
-  current = { id: r.id, status: r.status, shared_to: r.shared_to, data: r.data, created_by: r.created_by, created_by_uid: r.created_by_uid, updated_by: r.updated_by, updated_at: r.updated_at, created_at: r.created_at };
-  await renderDetail(); renderList(); closeSidebar();
+  try {
+    // 【关键】强制从数据库拉取最新数据
+    const { data, error } = await sb.from('records').select('*').eq('id', id).single();
+    if (error) throw error;
+    
+    current = { 
+      id: data.id, status: data.status, shared_to: data.shared_to, 
+      data: data.data, created_by: data.created_by, created_by_uid: data.created_by_uid, 
+      updated_by: data.updated_by, updated_at: data.updated_at, created_at: data.created_at 
+    };
+    await renderDetail(); 
+    renderList(); 
+    closeSidebar();
+  } catch (err) {
+    toast('加载记录失败：' + err.message);
+  }
 }
 async function deleteRecord(){
   if (!current || !current.id) return; if (!isAdmin) { toast('只有主管可以删除'); return; }
