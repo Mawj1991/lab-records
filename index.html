@@ -269,7 +269,7 @@ table.data-table td.col-customer{font-weight:600}
 
     <button class="login-btn" id="btnLoginSubmit" type="button" style="width:100%; padding:10px; border:none; border-radius:8px; background:#2563eb; color:#fff; font-size:14px; font-weight:600; cursor:pointer; margin-top:4px;">登 录</button>
     <div class="login-err" id="loginErr" style="color:#dc2626; font-size:12.5px; text-align:center; margin-top:10px; min-height:16px;"></div>
-    <div class="login-hint" style="color:#8b93a7; font-size:11.5px; text-align:center; margin-top:14px;">忘记密码请联系主管在后台重置</div>
+    <div class="login-hint" style="color:#8b93a7; font-size:11.5px; text-align:center; margin-top:14px;">忘记密码请联系管理员在后台重置</div>
   </div>
 </div>
 
@@ -311,7 +311,7 @@ table.data-table td.col-customer{font-weight:600}
       <button class="btn" id="btnRedo" disabled title="恢复（Ctrl+Y）">↷ 恢复</button>
       
       <button class="btn warn" id="btnSubmit" style="display:none">提交</button>
-      <button class="btn success" id="btnConfirm" style="display:none">主管确认</button>
+      <button class="btn success" id="btnConfirm" style="display:none">确认</button>
       <button class="btn" id="btnTableView">📋 表格视图</button>
       <button class="btn primary" id="btnPrintAll" style="display:none">🖨 批量打印筛选</button>
       <button class="btn" id="btnPrintSingle">🖨 打印当前</button>
@@ -557,7 +557,7 @@ async function handleSession(session){
   isAdmin = currentProfile.role === 'admin';
   
   $('#userName').textContent = currentProfile.name || '未命名';
-  $('#userRole').textContent = isAdmin ? '主管' : '实验员';
+  $('#userRole').textContent = isAdmin ? '管理员' : '实验员';
   $('#userRole').className = 'role-tag' + (isAdmin ? ' admin' : '');
   
        if (isAdmin) {
@@ -865,7 +865,7 @@ async function setStatus(newStatus){
     updateButtons(current); 
     await loadRecords(); 
     
-    toast(newStatus === 'submitted' ? '✓ 提交成功，等待主管确认' : '✓ 已确认，记录已锁定');
+    toast(newStatus === 'submitted' ? '✓ 提交成功，等待确认' : '✓ 已确认，记录已锁定');
   } catch(err) { 
     alert('操作失败：' + err.message); 
   }
@@ -876,9 +876,9 @@ async function saveCurrent(silent){
   if (!currentUser) { if(!silent) toast('请先登录'); return; }
   if (uploading) { if(!silent) toast('图片还在上传，请稍候'); return; }
   
-  // 【安全拦截】已确认的记录，如果操作人不是主管，直接拒绝保存
+  // 【安全拦截】已确认的记录，如果操作人不是管理员，直接拒绝保存
   if (current && current.id && current.status === 'confirmed' && !isAdmin) {
-    if (!silent) alert('该记录已由主管确认锁定，不可修改！');
+    if (!silent) alert('该记录已由确认锁定，不可修改！');
     return;
   }
   
@@ -938,16 +938,16 @@ function updateStatusBadge(status){ const b = $('#statusBadge'); b.className = '
 function updateButtons(r){
   const st = r ? r.status : null; const hasId = !!(r && r.id);
   
-  // 1. 删除按钮：仅主管可见
+  // 1. 删除按钮：仅管理员可见
   $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
   
-  // 2. 确认按钮：只要状态是“已提交”，主管就能看到
+  // 2. 确认按钮：只要状态是“已提交”，管理员就能看到
   $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
   
   // 3. 提交按钮：只要没被确认，谁都可以提交
   $('#btnSubmit').style.display = (hasId && st !== 'confirmed') ? '' : 'none';
   
-  // 4. 防篡改锁定：如果已确认，且当前不是主管，锁死所有输入框
+  // 4. 防篡改锁定：如果已确认，且当前不是管理员，锁死所有输入框
   const isLocked = (st === 'confirmed' && !isAdmin);
   const formEls = document.querySelectorAll('#form input, #form select, #form textarea, #planEditor, #btnAddTest');
   formEls.forEach(el => {
@@ -1003,7 +1003,7 @@ async function selectRecord(id){
   }
 }
 async function deleteRecord(){
-  if (!current || !current.id) return; if (!isAdmin) { toast('只有主管可以删除'); return; }
+  if (!current || !current.id) return; if (!isAdmin) { toast('只有管理员可以删除'); return; }
   const name = current.data.customNo || '无编号'; if (!confirm(`确定删除记录「${name}」？此操作不可恢复。`)) return;
   try {
     const paths = []; if (current.data.plan_html){ const tmp = document.createElement('div'); tmp.innerHTML = current.data.plan_html; tmp.querySelectorAll('img').forEach(img=>{ const p = img.getAttribute('data-path'); if (p) paths.push(p); }); }
@@ -1048,7 +1048,7 @@ function renderList(){
   
   $('#recordList').innerHTML = arr.map(r=>{
     const d = r.data || {}; 
-    // 安全写法：如果是主管且编号存在，就显示编号；如果是实验员，就显示项目名
+    // 安全写法：如果是管理员且编号存在，就显示编号；如果是实验员，就显示项目名
     let title = d.customNo || '(未生成编号)';
     if (!isAdmin) {
       title = d.project || '(未命名项目)';
@@ -1161,7 +1161,7 @@ $('#btnSubmit').addEventListener('click', async (e)=>{
       await saveCurrent(false);
       if (!current || !current.id) throw new Error('保存失败，请检查必填项');
     }
-    if (confirm('提交后主管能看到这条记录。确定提交？')) {
+    if (confirm('确定提交吗？')) {
       await setStatus('submitted');
     }
   } catch (err) { alert('提交失败：' + (err.message || '请检查网络')); } 
@@ -1170,14 +1170,14 @@ $('#btnSubmit').addEventListener('click', async (e)=>{
 
 // 确认按钮（带防卡死保护）
 $('#btnConfirm').addEventListener('click', async (e)=>{
-  if (!isAdmin) { toast('只有主管可以确认'); return; }
+  if (!isAdmin) { toast('只有管理员可以确认'); return; }
   const btn = e.target; btn.disabled = true; btn.textContent = '确认中…';
   try {
-    if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
+    if (confirm('确认后只有管理员能修改，实验员将无法篡改。确定确认？')) {
       await setStatus('confirmed');
     }
   } catch (err) { alert('确认失败：' + (err.message || '网络错误')); } 
-  finally { btn.disabled = false; btn.textContent = '主管确认'; }
+  finally { btn.disabled = false; btn.textContent = '最终确认'; }
 });
 
 $('#btnDelete').addEventListener('click', deleteRecord);
