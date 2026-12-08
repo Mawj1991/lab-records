@@ -874,20 +874,21 @@ function updateStatusBadge(status){ const b = $('#statusBadge'); b.className = '
 function updateButtons(r){
   const st = r ? r.status : null; const hasId = !!(r && r.id);
   
-  // 1. 删除按钮：仅主管且已保存的记录可见
+  // 1. 删除按钮：仅主管可见
   $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
   
-  // 2. 主管确认按钮：只要状态是“已提交(submitted)”，主管就能看到
+  // 2. 确认按钮：只要状态是“已提交”，主管就能看到
   $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
   
-  // 3. 提交按钮：只要没被确认(非 confirmed)，不管是实验员还是主管自己，都能提交
+  // 3. 提交按钮：只要没被确认，谁都可以提交
   $('#btnSubmit').style.display = (hasId && st !== 'confirmed') ? '' : 'none';
   
-  // 4. 锁定机制：如果已确认(confirmed) 且 当前操作人不是主管，则锁死表单
+  // 4. 防篡改锁定：如果已确认，且当前不是主管，锁死所有输入框
   const isLocked = (st === 'confirmed' && !isAdmin);
   const formEls = document.querySelectorAll('#form input, #form select, #form textarea, #planEditor, #btnAddTest');
   formEls.forEach(el => {
-    if (el.id === 'search' || el.id === 'filterCustomer') return; 
+    // 排除侧边栏的搜索框等
+    if (el.closest('.sidebar')) return; 
     if (isLocked) {
       el.setAttribute('disabled', 'disabled');
       if (el.id === 'planEditor') el.setAttribute('contenteditable', 'false');
