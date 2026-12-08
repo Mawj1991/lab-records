@@ -1142,7 +1142,35 @@ $('#search').addEventListener('input', ()=>{ renderList(); renderTableBody(); })
 $('#btnReload').addEventListener('click', ()=>loadRecords().then(()=>toast('已刷新')));
 $('#btnNew').addEventListener('click', newRecord);
 $('#btnSave').addEventListener('click', ()=>saveCurrent(false));
-$('#btnSubmit').addEventListener('click', ()=>{ if (!current || !current.id) { saveCurrent(false).then(()=>{ if (current && current.id && confirm('确定提交吗？')) setStatus('submitted'); }); return; } if (!confirm('确定提交吗？')) return; setStatus('submitted'); });
+$('#btnSubmit').addEventListener('click', async (e)=>{
+  const btn = e.target;
+  btn.disabled = true; btn.textContent = '提交中…';
+  
+  if (!current || !current.id) {
+    await saveCurrent(false);
+    if (current && current.id && confirm('提交后主管能看到这条记录。确定提交？')) {
+      await setStatus('submitted');
+    }
+  } else {
+    if (confirm('提交后主管能看到这条记录。确定提交？')) {
+      await setStatus('submitted');
+    }
+  }
+  
+  btn.disabled = false; btn.textContent = '提交';
+});
+
+$('#btnConfirm').addEventListener('click', async (e)=>{
+  if (!isAdmin) { toast('只有主管可以确认'); return; }
+  const btn = e.target;
+  btn.disabled = true; btn.textContent = '确认中…';
+  
+  if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
+    await setStatus('confirmed');
+  }
+  
+  btn.disabled = false; btn.textContent = '主管确认';
+});
 $('#btnConfirm').addEventListener('click', ()=>{ if (!isAdmin) { toast('只有主管可以确认'); return; } if (!confirm('确认后可以继续编辑，只是标记为已完成。确定？')) return; setStatus('confirmed'); });
 $('#btnDelete').addEventListener('click', deleteRecord);
 
