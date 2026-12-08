@@ -1153,18 +1153,15 @@ $('#btnSubmit').addEventListener('click', async (e)=>{
     }
     
     if (confirm('提交后主管能看到这条记录。确定提交？')) {
-      // 【关键】这里加上 window.，才能调用到你追加的新函数
-      await window.setStatus('submitted');
+      await setStatus('submitted'); // 这里不要加 window.
     }
   } catch (err) {
     alert('提交失败：' + (err.message || '请检查网络'));
   } finally {
-    // 【关键】无论成功失败，绝对会把按钮恢复
     btn.disabled = false; 
     btn.textContent = '提交';
   }
 });
-
 $('#btnConfirm').addEventListener('click', async (e)=>{
   if (!isAdmin) { toast('只有主管可以确认'); return; }
   const btn = e.target;
@@ -1173,7 +1170,7 @@ $('#btnConfirm').addEventListener('click', async (e)=>{
   try {
     if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
       // 【关键】同样加上 window.
-      await window.setStatus('confirmed');
+      await setStatus('confirmed');
     }
   } catch (err) {
     alert('确认失败：' + (err.message || '网络错误'));
@@ -1233,24 +1230,27 @@ function subscribe(){
 
 })();
   // 强制重写状态更新逻辑
-window.setStatus = async function(newStatus) {
+async function setStatus(newStatus){
   if (!current || !current.id) { toast('请先保存记录'); return; }
   try {
     const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
     const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); 
     if (error) throw error;
+    
     if (rows && rows[0]) { 
       current.status = rows[0].status; 
       current.updated_at = rows[0].updated_at; 
     }
+    
     updateStatusBadge(current.status); 
     updateButtons(current); 
     await loadRecords(); 
+    
     toast(newStatus === 'submitted' ? '✓ 提交成功，等待主管确认' : '✓ 已确认，记录已锁定');
   } catch(err) { 
     alert('操作失败：' + err.message); 
   }
-};
+}
 </script>
 </body>
 </html>
