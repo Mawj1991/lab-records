@@ -1144,20 +1144,30 @@ $('#btnNew').addEventListener('click', newRecord);
 $('#btnSave').addEventListener('click', ()=>saveCurrent(false));
 $('#btnSubmit').addEventListener('click', async (e)=>{
   const btn = e.target;
-  btn.disabled = true; btn.textContent = '提交中…';
+  btn.disabled = true; btn.textContent = '处理中…';
   
-  if (!current || !current.id) {
-    await saveCurrent(false);
-    if (current && current.id && confirm('提交后主管能看到这条记录。确定提交？')) {
-      await setStatus('submitted');
+  try {
+    // 1. 如果当前没保存，先尝试保存
+    if (!current || !current.id) {
+      await saveCurrent(false);
+      if (!current || !current.id) {
+        throw new Error('保存失败，请检查必填项或网络');
+      }
     }
-  } else {
+    
+    // 2. 弹出确认框
     if (confirm('提交后主管能看到这条记录。确定提交？')) {
       await setStatus('submitted');
     }
+  } catch (err) {
+    console.error(err);
+    // 如果出错，明确提示
+    alert('提交时发生错误：' + (err.message || '请检查网络或联系主管'));
+  } finally {
+    // 3. 无论成功、失败、还是取消，最后绝对要把按钮恢复原样！
+    btn.disabled = false; 
+    btn.textContent = '提交';
   }
-  
-  btn.disabled = false; btn.textContent = '提交';
 });
 
 $('#btnConfirm').addEventListener('click', async (e)=>{
@@ -1165,11 +1175,16 @@ $('#btnConfirm').addEventListener('click', async (e)=>{
   const btn = e.target;
   btn.disabled = true; btn.textContent = '确认中…';
   
-  if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
-    await setStatus('confirmed');
+  try {
+    if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
+      await setStatus('confirmed');
+    }
+  } catch (err) {
+    alert('确认失败：' + (err.message || '网络错误'));
+  } finally {
+    btn.disabled = false; 
+    btn.textContent = '主管确认';
   }
-  
-  btn.disabled = false; btn.textContent = '主管确认';
 });
 $('#btnConfirm').addEventListener('click', ()=>{ if (!isAdmin) { toast('只有主管可以确认'); return; } if (!confirm('确认后可以继续编辑，只是标记为已完成。确定？')) return; setStatus('confirmed'); });
 $('#btnDelete').addEventListener('click', deleteRecord);
