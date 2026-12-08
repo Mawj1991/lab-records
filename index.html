@@ -873,15 +873,29 @@ async function renderDetail(){
 function updateStatusBadge(status){ const b = $('#statusBadge'); b.className = 'badge ' + (STATUS_CLASS[status] || 'draft'); b.textContent = STATUS_LABEL[status] || '草稿'; }
 function updateButtons(r){
   const st = r ? r.status : null; const hasId = !!(r && r.id);
-  if (isAdmin) {
-    $('#btnDelete').style.display = hasId ? '' : 'none';
-    $('#btnConfirm').style.display = (hasId && st === 'submitted') ? '' : 'none';
-    $('#btnSubmit').style.display = 'none';
-  } else {
-    $('#btnDelete').style.display = 'none';
-    $('#btnConfirm').style.display = 'none';
-    $('#btnSubmit').style.display = (hasId && st !== 'submitted' && st !== 'confirmed') ? '' : 'none';
-  }
+  
+  // 1. 删除按钮：仅主管且已保存的记录可见
+  $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
+  
+  // 2. 主管确认按钮：只要状态是“已提交(submitted)”，主管就能看到
+  $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
+  
+  // 3. 提交按钮：只要没被确认(非 confirmed)，不管是实验员还是主管自己，都能提交
+  $('#btnSubmit').style.display = (hasId && st !== 'confirmed') ? '' : 'none';
+  
+  // 4. 锁定机制：如果已确认(confirmed) 且 当前操作人不是主管，则锁死表单
+  const isLocked = (st === 'confirmed' && !isAdmin);
+  const formEls = document.querySelectorAll('#form input, #form select, #form textarea, #planEditor, #btnAddTest');
+  formEls.forEach(el => {
+    if (el.id === 'search' || el.id === 'filterCustomer') return; 
+    if (isLocked) {
+      el.setAttribute('disabled', 'disabled');
+      if (el.id === 'planEditor') el.setAttribute('contenteditable', 'false');
+    } else {
+      el.removeAttribute('disabled');
+      if (el.id === 'planEditor') el.setAttribute('contenteditable', 'true');
+    }
+  });
 }
 
 function takeSnapshot(){ return JSON.parse(JSON.stringify({ customer: $('#customer').value, customNo: $('#customNo').value, project: $('#project').value, salesperson: $('#salesperson').value, experimenter: $('#experimenter').value, purpose: $('#purpose').value, date: $('#date').value, plan_html: $('#planEditor').innerHTML, tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value })); }
@@ -901,6 +915,12 @@ async function saveCurrent(silent){
   if (!currentUser) { if(!silent) toast('请先登录'); return; }
   if (uploading) { if(!silent) toast('图片还在上传，请稍候'); return; }
   
+  // 【新增安全拦截】已确认的记录，如果操作人不是主管，直接拒绝保存
+  if (current && current.id && current.status === 'confirmed' && !isAdmin) {
+    if (!silent) alert('该记录已由主管确认锁定，不可修改！');
+    return;
+  }
+  
   const data = collectData();
   if (!data.project) { if(!silent) alert('请填写「项目」名称，以便自动生成编号。'); return; }
   if (!data.customer && !data.purpose) { if(!silent) alert('请至少填写「客户」或「试验目的」中的一项。'); return; }
@@ -911,7 +931,6 @@ async function saveCurrent(silent){
     $('#customNo').value = data.customNo;
   }
 
-  // 获取共享人员
   let sharedTo = [];
   if (isAdmin) {
     sharedTo = $$('.share-cb:checked').map(cb => cb.value);
@@ -932,16 +951,6 @@ async function saveCurrent(silent){
     dirty = false; $('#statusMsg').textContent = ''; $('#updatedAt').value = current.updated_at ? fmtTime(current.updated_at) : ''; updateStatusBadge(current.status); updateButtons(current); await loadRecords(); if (!silent) toast('✓ 已保存');
   } catch(err) { if (!silent) alert('保存失败：' + err.message); } finally { $('#btnSave').disabled = false; }
 }
-async function setStatus(newStatus){
-  if (!current || !current.id) { toast('请先保存记录'); return; }
-  try {
-    const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
-    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); if (error) throw error;
-    if (rows && rows[0]) { current.status = rows[0].status; current.updated_at = rows[0].updated_at; }
-    updateStatusBadge(newStatus); updateButtons(current); await loadRecords(); toast(newStatus==='submitted'?'✓ 已提交':'✓ 已确认');
-  } catch(err) { alert('操作失败：' + err.message); }
-}
-
 /* ============================================================
    ⑨ 列表渲染与排序（按新建时间倒序）
    ============================================================ */
