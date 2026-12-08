@@ -83,7 +83,6 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
 .meta input{border:none;border-bottom:1px solid #ccd2de;background:transparent;padding:2px 3px;
   font-size:12.5px;font-family:inherit;outline:none;color:#1f2430;width:120px;line-height:1.2}
 .meta input:focus{border-color:#2563eb}
-.shared-select{padding:4px 8px;border:1px solid #dfe3ea;border-radius:6px;font-size:12px;font-family:inherit;background:#fafbfc;outline:none;min-width:120px;height:28px;}
 
 .form-row-inline{display:flex;flex-wrap:wrap;gap:7px 13px;align-items:center}
 .form-row-inline .fld-inline{display:flex;align-items:center;gap:3px;flex:1 1 150px;min-width:140px}
@@ -96,6 +95,11 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
 .form-row-purpose input{flex:1;padding:4px 7px;border:1px solid #dfe3ea;border-radius:7px;
   font-size:13px;font-family:inherit;background:#fafbfc;outline:none;color:#1f2430;line-height:1.2}
 .form-row-purpose input:focus{border-color:#2563eb;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+
+/* 共享勾选框 */
+.share-box{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0;align-items:center;}
+.share-box label{display:flex;align-items:center;gap:4px;font-size:12.5px;color:#1f2430;cursor:pointer;background:#f4f6fa;padding:2px 8px;border-radius:4px;}
+.share-box input[type="checkbox"]{accent-color:#2563eb;cursor:pointer;}
 
 .section{margin-top:15px;border-top:1px dashed #e0e5ee;padding-top:12px}
 .section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;flex-wrap:wrap}
@@ -147,11 +151,6 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang 
 .thumb.add .plus{font-size:20px;line-height:1}
 
 #conclusion{min-height:60px!important;padding:5px 8px!important;font-size:13px!important;line-height:1.4!important}
-
-/* 共享给 Checkbox 样式 */
-.share-box{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0;align-items:center;}
-.share-box label{display:flex;align-items:center;gap:4px;font-size:12.5px;color:#1f2430;cursor:pointer;background:#f4f6fa;padding:2px 8px;border-radius:4px;}
-.share-box input[type="checkbox"]{accent-color:#2563eb;cursor:pointer;}
 
 .modal{position:fixed;inset:0;background:rgba(15,20,35,.55);display:flex;align-items:center;
   justify-content:center;z-index:1000;padding:20px}
@@ -242,7 +241,6 @@ table.data-table td.col-customer{font-weight:600}
 </head>
 <body>
 
-<!-- 抽屉遮罩 -->
 <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
 <!-- ==================== 登录界面 ==================== -->
@@ -315,7 +313,7 @@ table.data-table td.col-customer{font-weight:600}
       <button class="btn warn" id="btnSubmit" style="display:none">提交</button>
       <button class="btn success" id="btnConfirm" style="display:none">主管确认</button>
       <button class="btn" id="btnTableView">📋 表格视图</button>
-      <button class="btn primary" id="btnPrintAll" style="display:none">🖨 批量打印筛选记录</button>
+      <button class="btn primary" id="btnPrintAll" style="display:none">🖨 批量打印筛选</button>
       <button class="btn" id="btnPrintSingle">🖨 打印当前</button>
       <button class="btn danger" id="btnDelete" style="display:none">删除</button>
       
@@ -333,19 +331,18 @@ table.data-table td.col-customer{font-weight:600}
         </div>
 
         <div class="form-row-inline">
-          <label class="fld-inline"><span>项目：</span><input id="project" placeholder=""></label>
-          <label class="fld-inline"><span>编号：</span><input id="customNo" placeholder="" readonly style="background:#f0f2f5;color:#555;font-weight:bold;color:#2563eb"></label>
-          <label class="fld-inline"><span>客户：</span><input id="customer" placeholder=""></label>
-          <label class="fld-inline"><span>业务员：</span><input id="salesperson" placeholder=""></label>
-          <label class="fld-inline"><span>实验员：</span><input id="experimenter" placeholder=""></label>
+          <label class="fld-inline"><span>项目：</span><input id="project" placeholder="例：15614"></label>
+          <label class="fld-inline"><span>编号：</span><input id="customNo" placeholder="自动生成" readonly style="background:#f0f2f5;color:#555;font-weight:bold;color:#2563eb"></label>
+          <label class="fld-inline"><span>客户：</span><input id="customer" placeholder="博越兴"></label>
+          <label class="fld-inline"><span>业务员：</span><input id="salesperson" placeholder="李四"></label>
+          <label class="fld-inline"><span>实验员：</span><input id="experimenter" placeholder="小王"></label>
         </div>
 
         <div class="form-row-purpose">
           <span>试验目的：</span>
-          <input id="purpose" placeholder="">
+          <input id="purpose" placeholder="验证PP水附着力 / 改善流平性">
         </div>
 
-        <!-- 共享勾选区 -->
         <div id="shareWrap" style="display:none; margin-top:8px; border-top:1px dashed #e0e5ee; padding-top:8px;">
           <span style="font-size:12.5px; color:#4a5468; font-weight:500;">定向共享给：</span>
           <div class="share-box" id="shareBox"></div>
@@ -384,7 +381,6 @@ table.data-table td.col-customer{font-weight:600}
   </main>
 </div>
 
-<!-- ==================== 打印专用隐藏区域 ==================== -->
 <div id="printSection"></div>
 
 <div class="modal" id="tableView" hidden>
@@ -545,8 +541,6 @@ $('#btnLogout').addEventListener('click', async ()=>{ if (dirty && !confirm('有
 async function loadUsers(){
   const { data } = await sb.from('profiles').select('id, name, role');
   usersList = data || [];
-  
-  // 渲染共享 Checkbox
   const box = $('#shareBox');
   box.innerHTML = usersList.filter(u => u.role === 'member').map(u => 
     `<label><input type="checkbox" value="${esc(u.id)}" class="share-cb"> ${esc(u.name || '未命名')}</label>`
@@ -566,14 +560,11 @@ async function handleSession(session){
   $('#userRole').textContent = isAdmin ? '主管' : '实验员';
   $('#userRole').className = 'role-tag' + (isAdmin ? ' admin' : '');
   
-  // 权限 UI 渲染
   if (isAdmin) {
-    $('#btnSubmit').style.display = 'none';
     $('#btnPrintAll').style.display = '';
     $('#btnExportCsv').style.display = '';
     $('#shareWrap').style.display = 'block';
   } else {
-    $('#btnSubmit').style.display = '';
     $('#btnPrintAll').style.display = 'none';
     $('#btnExportCsv').style.display = 'none';
     $('#shareWrap').style.display = 'none';
@@ -597,7 +588,7 @@ async function handleSession(session){
    ============================================================ */
 function renameExt(name, outputType){ const base = String(name || 'image').replace(/\.[^.]+$/, '') || 'image'; return base + (outputType === 'image/png' ? '.png' : '.jpg'); }
 async function compressImage(file, maxSizeBytes){
-  maxSizeBytes = maxSizeBytes || 100 * 1024;
+  maxSizeBytes = maxSizeBytes || 100 * 1024; // 100KB
   if (!file || !file.type || !file.type.startsWith('image/')) return file;
   if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
   if (file.size <= maxSizeBytes) return file;
@@ -659,7 +650,7 @@ async function uploadFile(file, folder){
 }
 
 /* ============================================================
-   ⑥ 富文本编辑器 & 文件上传
+   ⑥ 富文本编辑器与文档解析
    ============================================================ */
 const planEditor = $('#planEditor');
 function sanitizeHtml(html){
@@ -705,7 +696,7 @@ async function uploadInlineImages(){
 $('#btnInsertImage').addEventListener('click', ()=>{ if (!current) return; const inp = document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.multiple=true; inp.onchange = async ()=>{ pushUndo('插入图片'); for (const f of inp.files) await insertImageFile(f); markDirty(); if (current.id) await saveCurrent(true); }; inp.click(); });
 $('#btnClearPlan').addEventListener('click', ()=>{ if (!current) return; if (!planEditor.innerHTML.trim()) { toast('方案已经是空的'); return; } if (!confirm('清空整个试验方案？')) return; pushUndo('清空方案'); planEditor.innerHTML = ''; markDirty(); });
 
-// 上传文档解析
+// 文档解析字段字典
 const FIELD_KEYWORDS = { customer: ['客户名称','客户名','客户'], project: ['项目编号','项目名称','项目号','项目'], salesperson: ['业务员','销售人员','销售员','跟单员','业务'], experimenter: ['实验员','试验员','测试员','检测员','实验人员'], purpose: ['试验目的','实验目的','试验目标','实验目标','目的'] };
 const ALL_KW_ITEMS = (()=>{ const arr = []; Object.entries(FIELD_KEYWORDS).forEach(([f,kws])=>kws.forEach(kw=>arr.push({kw,field:f}))); arr.sort((a,b)=>b.kw.length - a.kw.length); return arr; })();
 const KW_ESCAPED = ALL_KW_ITEMS.map(x=>x.kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
@@ -854,69 +845,40 @@ $('#lbClose').addEventListener('click', ()=>{ $('#lightbox').hidden = true; });
 $('#lightbox').addEventListener('click', e=>{ if (e.target.id==='lightbox') $('#lightbox').hidden = true; });
 
 /* ============================================================
-   ⑧ 表单渲染 / 撤销恢复 / 保存
+   ⑧ 状态流转与保存（核心修复点）
    ============================================================ */
-async function renderDetail(){
-  const r = current || emptyRecord(); const d = r.data || {};
-  $('#date').value = d.date || todayStr(); $('#customer').value = d.customer || ''; $('#customNo').value = d.customNo || ''; $('#project').value = d.project || ''; $('#salesperson').value = d.salesperson || ''; $('#experimenter').value = d.experimenter || ''; $('#purpose').value = d.purpose || ''; $('#conclusion').value = d.conclusion || ''; $('#updatedAt').value = r.updated_at ? fmtTime(r.updated_at) : '';
-  
-  // 回显共享多选框
-  if (isAdmin) {
-    const sharedIds = r.shared_to || [];
-    $$('.share-cb').forEach(cb => { cb.checked = sharedIds.includes(cb.value); });
-  }
-
-  const html = d.plan_html || ''; const hydrated = await hydratePlanImages(html); planEditor.innerHTML = hydrated;
-  await renderTests(); updateStatusBadge(r.status || 'draft'); updateButtons(r);
-  undoStack.length = 0; redoStack.length = 0; updateUndoRedoButtons(); dirty = false; $('#statusMsg').textContent = '';
-}
-function updateStatusBadge(status){ const b = $('#statusBadge'); b.className = 'badge ' + (STATUS_CLASS[status] || 'draft'); b.textContent = STATUS_LABEL[status] || '草稿'; }
-function updateButtons(r){
-  const st = r ? r.status : null; const hasId = !!(r && r.id);
-  
-  // 1. 删除按钮：仅主管可见
-  $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
-  
-  // 2. 确认按钮：只要状态是“已提交”，主管就能看到
-  $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
-  
-  // 3. 提交按钮：只要没被确认，谁都可以提交
-  $('#btnSubmit').style.display = (hasId && st !== 'confirmed') ? '' : 'none';
-  
-  // 4. 防篡改锁定：如果已确认，且当前不是主管，锁死所有输入框
-  const isLocked = (st === 'confirmed' && !isAdmin);
-  const formEls = document.querySelectorAll('#form input, #form select, #form textarea, #planEditor, #btnAddTest');
-  formEls.forEach(el => {
-    // 排除侧边栏的搜索框等
-    if (el.closest('.sidebar')) return; 
-    if (isLocked) {
-      el.setAttribute('disabled', 'disabled');
-      if (el.id === 'planEditor') el.setAttribute('contenteditable', 'false');
-    } else {
-      el.removeAttribute('disabled');
-      if (el.id === 'planEditor') el.setAttribute('contenteditable', 'true');
+async function setStatus(newStatus){
+  if (!current || !current.id) { toast('请先保存记录'); return; }
+  try {
+    const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
+    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); 
+    if (error) throw error;
+    
+    // 立刻同步本地状态，不用等刷新
+    if (rows && rows[0]) { 
+      current.status = rows[0].status; 
+      current.updated_at = rows[0].updated_at; 
     }
-  });
+    
+    // 立刻更新页面上的状态标签和按钮
+    updateStatusBadge(current.status); 
+    updateButtons(current); 
+    
+    // 更新左侧列表
+    await loadRecords(); 
+    
+    toast(newStatus === 'submitted' ? '✓ 提交成功，等待主管确认' : '✓ 已确认，记录已锁定');
+  } catch(err) { 
+    alert('操作失败：' + err.message); 
+  }
 }
 
-function takeSnapshot(){ return JSON.parse(JSON.stringify({ customer: $('#customer').value, customNo: $('#customNo').value, project: $('#project').value, salesperson: $('#salesperson').value, experimenter: $('#experimenter').value, purpose: $('#purpose').value, date: $('#date').value, plan_html: $('#planEditor').innerHTML, tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value })); }
-async function applySnapshot(s){
-  $('#customer').value = s.customer || ''; $('#customNo').value = s.customNo || ''; $('#project').value = s.project || ''; $('#salesperson').value = s.salesperson || ''; $('#experimenter').value = s.experimenter || ''; $('#purpose').value = s.purpose || ''; $('#date').value = s.date || todayStr(); planEditor.innerHTML = s.plan_html || '';
-  if (current) current.data.tests = JSON.parse(JSON.stringify(s.tests||[])); await renderTests(); $('#conclusion').value = s.conclusion || '';
-}
-function pushUndo(action){ if (!current) return; undoStack.push({ action, snap: takeSnapshot() }); while (undoStack.length > HISTORY_LIMIT) undoStack.shift(); redoStack.length = 0; updateUndoRedoButtons(); }
-function updateUndoRedoButtons(){ const u = $('#btnUndo'), r = $('#btnRedo'); if (u){ u.disabled = !undoStack.length; u.textContent = undoStack.length ? `↶ 撤销(${undoStack.length})` : '↶ 撤销'; } if (r){ r.disabled = !redoStack.length; r.textContent = redoStack.length ? `↷ 恢复(${redoStack.length})` : '↷ 恢复'; } }
-async function doUndo(){ if (!undoStack.length) { toast('没有可撤销的操作'); return; } const last = undoStack.pop(); redoStack.push({ action: last.action, snap: takeSnapshot() }); while (redoStack.length > HISTORY_LIMIT) redoStack.shift(); await applySnapshot(last.snap); markDirty(); updateUndoRedoButtons(); toast(`↶ 已撤销：${last.action}`); if (current && current.id) await saveCurrent(true); }
-async function doRedo(){ if (!redoStack.length) { toast('没有可恢复的操作'); return; } const next = redoStack.pop(); undoStack.push({ action: next.action, snap: takeSnapshot() }); while (undoStack.length > HISTORY_LIMIT) undoStack.shift(); await applySnapshot(next.snap); markDirty(); updateUndoRedoButtons(); toast(`↷ 已恢复：${next.action}`); if (current && current.id) await saveCurrent(true); }
-$('#btnUndo').addEventListener('click', doUndo); $('#btnRedo').addEventListener('click', doRedo);
-
-function collectData(){ return { customer: $('#customer').value.trim(), customNo: $('#customNo').value.trim(), project: $('#project').value.trim(), salesperson: $('#salesperson').value.trim(), experimenter: $('#experimenter').value.trim(), date: $('#date').value, purpose: $('#purpose').value.trim(), plan_html: (planEditor.innerHTML || '').trim(), tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value.trim() }; }
 async function saveCurrent(silent){
   if (!sb) { if(!silent) toast('Supabase 未配置'); return; }
   if (!currentUser) { if(!silent) toast('请先登录'); return; }
   if (uploading) { if(!silent) toast('图片还在上传，请稍候'); return; }
   
-  // 【新增安全拦截】已确认的记录，如果操作人不是主管，直接拒绝保存
+  // 【安全拦截】已确认的记录，如果操作人不是主管，直接拒绝保存
   if (current && current.id && current.status === 'confirmed' && !isAdmin) {
     if (!silent) alert('该记录已由主管确认锁定，不可修改！');
     return;
@@ -952,8 +914,72 @@ async function saveCurrent(silent){
     dirty = false; $('#statusMsg').textContent = ''; $('#updatedAt').value = current.updated_at ? fmtTime(current.updated_at) : ''; updateStatusBadge(current.status); updateButtons(current); await loadRecords(); if (!silent) toast('✓ 已保存');
   } catch(err) { if (!silent) alert('保存失败：' + err.message); } finally { $('#btnSave').disabled = false; }
 }
+
+function collectData(){ return { customer: $('#customer').value.trim(), customNo: $('#customNo').value.trim(), project: $('#project').value.trim(), salesperson: $('#salesperson').value.trim(), experimenter: $('#experimenter').value.trim(), date: $('#date').value, purpose: $('#purpose').value.trim(), plan_html: (planEditor.innerHTML || '').trim(), tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value.trim() }; }
+
 /* ============================================================
-   ⑨ 列表渲染与排序（按新建时间倒序）
+   ⑨ 表单渲染与按钮控制
+   ============================================================ */
+async function renderDetail(){
+  const r = current || emptyRecord(); const d = r.data || {};
+  $('#date').value = d.date || todayStr(); $('#customer').value = d.customer || ''; $('#customNo').value = d.customNo || ''; $('#project').value = d.project || ''; $('#salesperson').value = d.salesperson || ''; $('#experimenter').value = d.experimenter || ''; $('#purpose').value = d.purpose || ''; $('#conclusion').value = d.conclusion || ''; $('#updatedAt').value = r.updated_at ? fmtTime(r.updated_at) : '';
+  
+  // 回显共享多选框
+  if (isAdmin) {
+    const sharedIds = r.shared_to || [];
+    $$('.share-cb').forEach(cb => { cb.checked = sharedIds.includes(cb.value); });
+  }
+
+  const html = d.plan_html || ''; const hydrated = await hydratePlanImages(html); planEditor.innerHTML = hydrated;
+  await renderTests(); updateStatusBadge(r.status || 'draft'); updateButtons(r);
+  undoStack.length = 0; redoStack.length = 0; updateUndoRedoButtons(); dirty = false; $('#statusMsg').textContent = '';
+}
+
+function updateStatusBadge(status){ const b = $('#statusBadge'); b.className = 'badge ' + (STATUS_CLASS[status] || 'draft'); b.textContent = STATUS_LABEL[status] || '草稿'; }
+
+function updateButtons(r){
+  const st = r ? r.status : null; const hasId = !!(r && r.id);
+  
+  // 1. 删除按钮：仅主管可见
+  $('#btnDelete').style.display = (isAdmin && hasId) ? '' : 'none';
+  
+  // 2. 确认按钮：只要状态是“已提交”，主管就能看到
+  $('#btnConfirm').style.display = (isAdmin && hasId && st === 'submitted') ? '' : 'none';
+  
+  // 3. 提交按钮：只要没被确认，谁都可以提交
+  $('#btnSubmit').style.display = (hasId && st !== 'confirmed') ? '' : 'none';
+  
+  // 4. 防篡改锁定：如果已确认，且当前不是主管，锁死所有输入框
+  const isLocked = (st === 'confirmed' && !isAdmin);
+  const formEls = document.querySelectorAll('#form input, #form select, #form textarea, #planEditor, #btnAddTest');
+  formEls.forEach(el => {
+    if (el.closest('.sidebar')) return; 
+    if (isLocked) {
+      el.setAttribute('disabled', 'disabled');
+      if (el.id === 'planEditor') el.setAttribute('contenteditable', 'false');
+    } else {
+      el.removeAttribute('disabled');
+      if (el.id === 'planEditor') el.setAttribute('contenteditable', 'true');
+    }
+  });
+}
+
+/* ============================================================
+   ⑩ 撤销/恢复
+   ============================================================ */
+function takeSnapshot(){ return JSON.parse(JSON.stringify({ customer: $('#customer').value, customNo: $('#customNo').value, project: $('#project').value, salesperson: $('#salesperson').value, experimenter: $('#experimenter').value, purpose: $('#purpose').value, date: $('#date').value, plan_html: $('#planEditor').innerHTML, tests: (current && current.data.tests) || [], conclusion: $('#conclusion').value })); }
+async function applySnapshot(s){
+  $('#customer').value = s.customer || ''; $('#customNo').value = s.customNo || ''; $('#project').value = s.project || ''; $('#salesperson').value = s.salesperson || ''; $('#experimenter').value = s.experimenter || ''; $('#purpose').value = s.purpose || ''; $('#date').value = s.date || todayStr(); planEditor.innerHTML = s.plan_html || '';
+  if (current) current.data.tests = JSON.parse(JSON.stringify(s.tests||[])); await renderTests(); $('#conclusion').value = s.conclusion || '';
+}
+function pushUndo(action){ if (!current) return; undoStack.push({ action, snap: takeSnapshot() }); while (undoStack.length > HISTORY_LIMIT) undoStack.shift(); redoStack.length = 0; updateUndoRedoButtons(); }
+function updateUndoRedoButtons(){ const u = $('#btnUndo'), r = $('#btnRedo'); if (u){ u.disabled = !undoStack.length; u.textContent = undoStack.length ? `↶ 撤销(${undoStack.length})` : '↶ 撤销'; } if (r){ r.disabled = !redoStack.length; r.textContent = redoStack.length ? `↷ 恢复(${redoStack.length})` : '↷ 恢复'; } }
+async function doUndo(){ if (!undoStack.length) { toast('没有可撤销的操作'); return; } const last = undoStack.pop(); redoStack.push({ action: last.action, snap: takeSnapshot() }); while (redoStack.length > HISTORY_LIMIT) redoStack.shift(); await applySnapshot(last.snap); markDirty(); updateUndoRedoButtons(); toast(`↶ 已撤销：${last.action}`); if (current && current.id) await saveCurrent(true); }
+async function doRedo(){ if (!redoStack.length) { toast('没有可恢复的操作'); return; } const next = redoStack.pop(); undoStack.push({ action: next.action, snap: takeSnapshot() }); while (undoStack.length > HISTORY_LIMIT) undoStack.shift(); await applySnapshot(next.snap); markDirty(); updateUndoRedoButtons(); toast(`↷ 已恢复：${next.action}`); if (current && current.id) await saveCurrent(true); }
+$('#btnUndo').addEventListener('click', doUndo); $('#btnRedo').addEventListener('click', doRedo);
+
+/* ============================================================
+   ⑪ 列表、新建、删除与导出
    ============================================================ */
 async function newRecord(){
   if (dirty && !confirm('当前有未保存的修改，确定新建？')) return;
@@ -983,7 +1009,7 @@ async function loadRecords(){
     const { data, error } = await sb.from('records').select('*');
     if (error) throw error; 
     records = data || []; 
-    // 按创建时间倒序
+    // 按创建时间倒序排列
     records.sort((a,b) => new Date(b.created_at || b.updated_at) - new Date(a.created_at || a.updated_at));
     setNet(true); refreshFilterOptions(); renderList(); renderTableBody();
   } catch(err) { setNet(false, '连接失败'); console.error(err); }
@@ -1028,9 +1054,6 @@ $('#btnTableView').addEventListener('click', ()=>{ renderTableBody(); $('#tableV
 $('#btnCloseTable').addEventListener('click', ()=>{ $('#tableView').hidden = true; });
 $('#tableView').addEventListener('click', e=>{ if (e.target.id==='tableView') $('#tableView').hidden = true; });
 
-/* ============================================================
-   ⑩ 恢复导出 CSV 功能
-   ============================================================ */
 $('#btnExportCsv').addEventListener('click', ()=>{
   const filtered = applyFilters();
   if (!filtered.length) { alert('当前筛选条件下暂无记录，无法导出'); return; }
@@ -1054,57 +1077,36 @@ $('#btnExportCsv').addEventListener('click', ()=>{
 });
 
 /* ============================================================
-   ⑪ 一键连续打印
+   ⑫ 打印
    ============================================================ */
 async function buildPrintDOM(recordsToPrint) {
   const printArea = $('#printSection');
   printArea.innerHTML = '';
-  
   const allPaths = [];
   recordsToPrint.forEach(r => {
-    if (r.data.plan_html) {
-      const tmp = document.createElement('div'); tmp.innerHTML = r.data.plan_html;
-      tmp.querySelectorAll('img').forEach(img => { const p = img.getAttribute('data-path'); if (p) allPaths.push(p); });
-    }
+    if (r.data.plan_html) { const tmp = document.createElement('div'); tmp.innerHTML = r.data.plan_html; tmp.querySelectorAll('img').forEach(img => { const p = img.getAttribute('data-path'); if (p) allPaths.push(p); }); }
     (r.data.tests||[]).forEach(t => (t.photos||[]).forEach(p => p.path && allPaths.push(p.path)));
   });
   if (allPaths.length) await primeSigned(allPaths);
 
   recordsToPrint.forEach((r, index) => {
     const d = r.data || {};
-    const planDoc = document.createElement('div');
-    planDoc.innerHTML = d.plan_html || '';
-    planDoc.querySelectorAll('img').forEach(img => {
-      const p = img.getAttribute('data-path');
-      if (p) img.src = urlOf(p);
-    });
+    const planDoc = document.createElement('div'); planDoc.innerHTML = d.plan_html || '';
+    planDoc.querySelectorAll('img').forEach(img => { const p = img.getAttribute('data-path'); if (p) img.src = urlOf(p); });
 
     let testsHtml = '';
     if (d.tests && d.tests.length) {
       testsHtml = d.tests.map(t => {
         let thumbs = (t.photos||[]).map(p => `<img src="${urlOf(p.path)}" alt="">`).join('');
-        return `<div class="print-test-item">
-          <div class="print-test-head">[${TEST_STATUS[t.status]||'待测'}] ${esc(t.name||'未命名测试项')}</div>
-          ${t.notes ? `<div class="print-test-notes">${esc(t.notes)}</div>` : ''}
-          <div class="print-thumbs">${thumbs}</div>
-        </div>`;
+        return `<div class="print-test-item"><div class="print-test-head">[${TEST_STATUS[t.status]||'待测'}] ${esc(t.name||'未命名测试项')}</div>${t.notes ? `<div class="print-test-notes">${esc(t.notes)}</div>` : ''}<div class="print-thumbs">${thumbs}</div></div>`;
       }).join('');
     }
 
-    const pageDiv = document.createElement('div');
-    pageDiv.className = 'print-page';
+    const pageDiv = document.createElement('div'); pageDiv.className = 'print-page';
     pageDiv.innerHTML = `
       <div class="print-header">实 验 记 录</div>
-      <div class="print-meta">
-        <span>编号：${esc(d.customNo || '—')}</span>
-        <span>日期：${esc(d.date || '—')}</span>
-        <span>状态：${STATUS_LABEL[r.status] || r.status}</span>
-      </div>
-      <table class="print-info">
-        <tr><td style="width:80px;color:#555;">项目：</td><td>${esc(d.project||'—')}</td><td style="width:80px;color:#555;">客户：</td><td>${esc(d.customer||'—')}</td></tr>
-        <tr><td style="color:#555;">业务员：</td><td>${esc(d.salesperson||'—')}</td><td style="color:#555;">实验员：</td><td>${esc(d.experimenter||'—')}</td></tr>
-        <tr><td style="color:#555;">试验目的：</td><td colspan="3">${esc(d.purpose||'—')}</td></tr>
-      </table>
+      <div class="print-meta"><span>编号：${esc(d.customNo || '—')}</span><span>日期：${esc(d.date || '—')}</span><span>状态：${STATUS_LABEL[r.status] || r.status}</span></div>
+      <table class="print-info"><tr><td style="width:80px;color:#555;">项目：</td><td>${esc(d.project||'—')}</td><td style="width:80px;color:#555;">客户：</td><td>${esc(d.customer||'—')}</td></tr><tr><td style="color:#555;">业务员：</td><td>${esc(d.salesperson||'—')}</td><td style="color:#555;">实验员：</td><td>${esc(d.experimenter||'—')}</td></tr><tr><td style="color:#555;">试验目的：</td><td colspan="3">${esc(d.purpose||'—')}</td></tr></table>
       <div class="print-section-title">一、试验方案</div>
       <div class="print-plan">${planDoc.innerHTML || '<span style="color:#999">（无）</span>'}</div>
       <div class="print-section-title">二、试验结果</div>
@@ -1115,26 +1117,16 @@ async function buildPrintDOM(recordsToPrint) {
     printArea.appendChild(pageDiv);
   });
 }
-
-$('#btnPrintSingle').addEventListener('click', async ()=>{
-  if (!current) return;
-  await buildPrintDOM([current]);
-  window.print();
-});
-
+$('#btnPrintSingle').addEventListener('click', async ()=>{ if (!current) return; await buildPrintDOM([current]); window.print(); });
 $('#btnPrintAll').addEventListener('click', async ()=>{
-  const filtered = applyFilters().slice().reverse(); // 按正序打印
+  const filtered = applyFilters().slice().reverse();
   if (!filtered.length) { alert('当前筛选条件下暂无记录，无法打印'); return; }
-  toast('正在排版，请稍候…');
-  await buildPrintDOM(filtered);
-  setTimeout(() => {
-    window.print();
-    toast('✓ 调起打印完成');
-  }, 500);
+  toast('正在排版，请稍候…'); await buildPrintDOM(filtered);
+  setTimeout(() => { window.print(); toast('✓ 调起打印完成'); }, 500);
 });
 
 /* ============================================================
-   ⑫ 事件绑定与启动
+   ⑬ 事件绑定与启动
    ============================================================ */
 $('#recordList').addEventListener('click', e=>{ const card = e.target.closest('.card'); if (card) selectRecord(card.dataset.id); });
 $('#search').addEventListener('input', ()=>{ renderList(); renderTableBody(); });
@@ -1142,47 +1134,35 @@ $('#search').addEventListener('input', ()=>{ renderList(); renderTableBody(); })
 $('#btnReload').addEventListener('click', ()=>loadRecords().then(()=>toast('已刷新')));
 $('#btnNew').addEventListener('click', newRecord);
 $('#btnSave').addEventListener('click', ()=>saveCurrent(false));
+
+// 提交按钮（带防卡死保护）
 $('#btnSubmit').addEventListener('click', async (e)=>{
-  const btn = e.target;
-  btn.disabled = true; btn.textContent = '提交中…';
-  
+  const btn = e.target; btn.disabled = true; btn.textContent = '提交中…';
   try {
     if (!current || !current.id) {
       await saveCurrent(false);
       if (!current || !current.id) throw new Error('保存失败，请检查必填项');
     }
-    
     if (confirm('提交后主管能看到这条记录。确定提交？')) {
-      await setStatus('submitted'); // 这里不要加 window.
+      await setStatus('submitted');
     }
-  } catch (err) {
-    alert('提交失败：' + (err.message || '请检查网络'));
-  } finally {
-    btn.disabled = false; 
-    btn.textContent = '提交';
-  }
+  } catch (err) { alert('提交失败：' + (err.message || '请检查网络')); } 
+  finally { btn.disabled = false; btn.textContent = '提交'; }
 });
+
+// 确认按钮（带防卡死保护）
 $('#btnConfirm').addEventListener('click', async (e)=>{
   if (!isAdmin) { toast('只有主管可以确认'); return; }
-  const btn = e.target;
-  btn.disabled = true; btn.textContent = '确认中…';
-  
+  const btn = e.target; btn.disabled = true; btn.textContent = '确认中…';
   try {
     if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
-      // 【关键】同样加上 window.
       await setStatus('confirmed');
     }
-  } catch (err) {
-    alert('确认失败：' + (err.message || '网络错误'));
-  } finally {
-    // 【关键】无论成功失败，绝对会把按钮恢复
-    btn.disabled = false; 
-    btn.textContent = '主管确认';
-  }
+  } catch (err) { alert('确认失败：' + (err.message || '网络错误')); } 
+  finally { btn.disabled = false; btn.textContent = '主管确认'; }
 });
-$('#btnConfirm').addEventListener('click', ()=>{ if (!isAdmin) { toast('只有主管可以确认'); return; } if (!confirm('确认后可以继续编辑，只是标记为已完成。确定？')) return; setStatus('confirmed'); });
-$('#btnDelete').addEventListener('click', deleteRecord);
 
+$('#btnDelete').addEventListener('click', deleteRecord);
 $('#form').addEventListener('input', e=>{ if (e.target.closest('.no-print')) return; if (e.target.readOnly || e.target.disabled) return; markDirty(); });
 document.addEventListener('keydown', e=>{
   const tag = (e.target && e.target.tagName || '').toLowerCase();
@@ -1195,24 +1175,16 @@ document.addEventListener('keydown', e=>{
 window.addEventListener('beforeunload', e=>{ if (dirty){ e.preventDefault(); e.returnValue=''; } });
 
 function subscribe(){
-  if (!sb) return; 
-  if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
-  
+  if (!sb) return; if (realtimeCh) { try { sb.removeChannel(realtimeCh); } catch(e){} }
   realtimeCh = sb.channel('lab-records-realtime').on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, payload=>{
-    // 如果是别人更新了记录，并且正好是你当前正在看的那条
     if (payload.eventType === 'UPDATE' && payload.new.id === (current && current.id)) {
-      if (payload.new.updated_by !== operatorName()) {
-        $('#statusMsg').textContent = '⚠ 这条记录刚被他人更新';
-      }
-      // 强制刷新当前详情页，让主管立刻看到“主管确认”按钮
+      if (payload.new.updated_by !== operatorName()) { $('#statusMsg').textContent = '⚠ 这条记录刚被他人更新'; }
       current.status = payload.new.status;
       current.updated_at = payload.new.updated_at;
       renderDetail(); 
     }
     loadRecords();
-  }).subscribe(status=>{ 
-    if (status==='SUBSCRIBED') setNet(true); 
-  });
+  }).subscribe(status=>{ if (status==='SUBSCRIBED') setNet(true); });
 }
 
 (async function init(){
@@ -1229,28 +1201,6 @@ function subscribe(){
 })();
 
 })();
-  // 强制重写状态更新逻辑
-async function setStatus(newStatus){
-  if (!current || !current.id) { toast('请先保存记录'); return; }
-  try {
-    const patch = { status: newStatus, updated_by: operatorName(), updated_at: new Date().toISOString() };
-    const { data: rows, error } = await sb.from('records').update(patch).eq('id', current.id).select(); 
-    if (error) throw error;
-    
-    if (rows && rows[0]) { 
-      current.status = rows[0].status; 
-      current.updated_at = rows[0].updated_at; 
-    }
-    
-    updateStatusBadge(current.status); 
-    updateButtons(current); 
-    await loadRecords(); 
-    
-    toast(newStatus === 'submitted' ? '✓ 提交成功，等待主管确认' : '✓ 已确认，记录已锁定');
-  } catch(err) { 
-    alert('操作失败：' + err.message); 
-  }
-}
 </script>
 </body>
 </html>
