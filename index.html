@@ -1144,27 +1144,22 @@ $('#btnNew').addEventListener('click', newRecord);
 $('#btnSave').addEventListener('click', ()=>saveCurrent(false));
 $('#btnSubmit').addEventListener('click', async (e)=>{
   const btn = e.target;
-  btn.disabled = true; btn.textContent = '处理中…';
+  btn.disabled = true; btn.textContent = '提交中…';
   
   try {
-    // 1. 如果当前没保存，先尝试保存
     if (!current || !current.id) {
       await saveCurrent(false);
-      if (!current || !current.id) {
-        throw new Error('保存失败，请检查必填项或网络');
-      }
+      if (!current || !current.id) throw new Error('保存失败，请检查必填项');
     }
     
-    // 2. 弹出确认框
     if (confirm('提交后主管能看到这条记录。确定提交？')) {
-      await setStatus('submitted');
+      // 【关键】这里加上 window.，才能调用到你追加的新函数
+      await window.setStatus('submitted');
     }
   } catch (err) {
-    console.error(err);
-    // 如果出错，明确提示
-    alert('提交时发生错误：' + (err.message || '请检查网络或联系主管'));
+    alert('提交失败：' + (err.message || '请检查网络'));
   } finally {
-    // 3. 无论成功、失败、还是取消，最后绝对要把按钮恢复原样！
+    // 【关键】无论成功失败，绝对会把按钮恢复
     btn.disabled = false; 
     btn.textContent = '提交';
   }
@@ -1177,11 +1172,13 @@ $('#btnConfirm').addEventListener('click', async (e)=>{
   
   try {
     if (confirm('确认后只有主管能修改，实验员将无法篡改。确定确认？')) {
-      await setStatus('confirmed');
+      // 【关键】同样加上 window.
+      await window.setStatus('confirmed');
     }
   } catch (err) {
     alert('确认失败：' + (err.message || '网络错误'));
   } finally {
+    // 【关键】无论成功失败，绝对会把按钮恢复
     btn.disabled = false; 
     btn.textContent = '主管确认';
   }
